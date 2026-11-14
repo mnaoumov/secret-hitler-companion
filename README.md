@@ -68,7 +68,8 @@ drew and discarded. The claims are optional; a government is free to say nothing
 See [AGENTS.md](AGENTS.md) for the model, the architecture, and the rules verification notes.
 
 ```bash
-npm run test           # engine unit tests
+npm run test           # unit tests: the engine, and the interface in jsdom
+npm run test:coverage  # the same, failing below 100% coverage
 npm run lint           # eslint
 npm run format:check   # dprint
 npm run build:compile  # tsc

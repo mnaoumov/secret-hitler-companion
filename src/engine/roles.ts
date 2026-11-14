@@ -1,3 +1,5 @@
+import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
+
 import type { DeckState } from './deck.ts';
 
 import { hypergeometricProbability } from './combinatorics.ts';
@@ -87,7 +89,7 @@ export function analyseGovernmentRoles(params: AnalyseGovernmentRolesParams): Go
 
   return PAIRINGS.map((pairing, index) => ({
     ...pairing,
-    probability: total === 0 ? 0 : (weights[index] ?? 0) / total
+    probability: total === 0 ? 0 : ensureNonNullable(weights[index]) / total
   }));
 }
 

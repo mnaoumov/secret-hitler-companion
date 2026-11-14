@@ -37,11 +37,5 @@ export function hypergeometricProbability(params: HypergeometricProbabilityParam
     return 0;
   }
 
-  const total = combinations(pileSize, drawSize);
-
-  if (total === 0) {
-    return 0;
-  }
-
-  return combinations(fascistInPile, fascistInDraw) * combinations(liberalInPile, liberalInDraw) / total;
+  return combinations(fascistInPile, fascistInDraw) * combinations(liberalInPile, liberalInDraw) / combinations(pileSize, drawSize);
 }

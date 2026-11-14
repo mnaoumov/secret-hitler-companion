@@ -1,6 +1,8 @@
 import { wrapCliTask } from '@mnaoumov/typescript-dev-toolkit/cli-utils';
-import { execFromRoot } from '@mnaoumov/typescript-dev-toolkit/root';
+import { testCoverage } from '@mnaoumov/typescript-dev-toolkit/test-runners/vitest';
+
+const MIN_COVERAGE_IN_PERCENTS = 100;
 
 await wrapCliTask(async () => {
-  await execFromRoot(['npx', 'vitest', 'run', '--coverage']);
+  await testCoverage({ minCoverageInPercents: MIN_COVERAGE_IN_PERCENTS });
 });

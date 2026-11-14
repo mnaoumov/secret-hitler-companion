@@ -4,7 +4,10 @@ import {
   it
 } from 'vitest';
 
-import { getChancellorDiscard } from './claims.ts';
+import {
+  areClaimsConsistent,
+  getChancellorDiscard
+} from './claims.ts';
 import { Policy } from './policy.ts';
 
 describe('the Chancellor\'s discard', () => {
@@ -32,5 +35,20 @@ describe('the Chancellor\'s discard', () => {
   it('says nothing when his claim could not have produced the policy', () => {
     expect(getChancellorDiscard(0, Policy.Fascist)).toBeUndefined();
     expect(getChancellorDiscard(2, Policy.Liberal)).toBeUndefined();
+  });
+});
+
+describe('areClaimsConsistent', () => {
+  it('accepts a pass the hand could have produced', () => {
+    expect(areClaimsConsistent(2, 2)).toBe(true);
+    expect(areClaimsConsistent(2, 1)).toBe(true);
+    expect(areClaimsConsistent(2, 0)).toBe(false);
+  });
+
+  it('rejects a count no hand or pass can hold', () => {
+    expect(areClaimsConsistent(-1, 0)).toBe(false);
+    expect(areClaimsConsistent(4, 2)).toBe(false);
+    expect(areClaimsConsistent(2, -1)).toBe(false);
+    expect(areClaimsConsistent(3, 3)).toBe(false);
   });
 });

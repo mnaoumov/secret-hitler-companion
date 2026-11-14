@@ -74,8 +74,9 @@ jobs:
       - name: Markdown lint
         run: npm run lint:md
 
-      - name: Test
-        run: npm run test
+      # The suite runs once, with coverage, so the 100% gate is enforced on every push.
+      - name: Test (coverage gate)
+        run: npm run test:coverage
 
   # Publishes the static build to GitHub Pages, but only from main and only behind a green gate:
   # the site is read by a table mid-game, so a broken build must never reach it.
