@@ -27,26 +27,3 @@ export function formatHand(fascistCount: number, size: number): string {
 
   return Policy.Fascist.repeat(fascistCount) + Policy.Liberal.repeat(size - fascistCount);
 }
-
-const POLICY_BY_LETTER = new Map<string, Policy>([
-  [Policy.Fascist, Policy.Fascist],
-  [Policy.Liberal, Policy.Liberal]
-]);
-
-export function parseHand(hand: string): number {
-  let fascistCount = 0;
-
-  for (const character of hand) {
-    const policy = POLICY_BY_LETTER.get(character);
-
-    if (policy === undefined) {
-      throw new SyntaxError(`Hand ${hand} contains ${character}, which is not a policy card.`);
-    }
-
-    if (policy === Policy.Fascist) {
-      fascistCount++;
-    }
-  }
-
-  return fascistCount;
-}

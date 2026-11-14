@@ -10,7 +10,10 @@ import type {
 } from './game.ts';
 
 import { getExactFascistCount } from './deck.ts';
-import { analyseGame } from './game.ts';
+import {
+  analyseGame,
+  getSuccessorId
+} from './game.ts';
 import { Policy } from './policy.ts';
 
 const PLAYERS = ['alpha', 'bravo', 'charlie', 'delta', 'echo'].map((id) => ({ id, name: id }));
@@ -855,5 +858,65 @@ describe('an impossible Hitler', () => {
     ]));
 
     expect(analysis.hasImpossibleHitler).toBe(true);
+  });
+});
+
+describe('game edge cases', () => {
+  it('finds no successor for a seat that is not at the table', () => {
+    expect(getSuccessorId({ afterPlayerId: 'nobody', deadPlayerIds: [], players: PLAYERS })).toBeUndefined();
+  });
+
+  it('finds no successor when everyone is dead', () => {
+    expect(getSuccessorId({ afterPlayerId: 'alpha', deadPlayerIds: PLAYERS.map((player) => player.id), players: PLAYERS }))
+      .toBeUndefined();
+  });
+
+  it('names no next President once everyone is dead', () => {
+    const analysis = analyseGame(buildGame(PLAYERS.map((player) => ({
+      executionTargetId: player.id,
+      presidentId: 'alpha',
+      wasElected: false
+    }))));
+
+    expect(analysis.nextPresidentId).toBeUndefined();
+  });
+
+  it('does not test a peek against a following round that formed no government', () => {
+    const analysis = analyseGame(buildGame([
+      { enacted: Policy.Fascist, peek: [Policy.Fascist, Policy.Fascist, Policy.Liberal], presidentId: 'alpha', wasElected: true },
+      { presidentClaim: 0, presidentId: 'bravo', wasElected: false }
+    ]));
+
+    expect(analysis.rounds[0]?.peekContradiction).toBe(false);
+  });
+
+  it('counts a Liberal law the populace enacted', () => {
+    const analysis = analyseGame(buildGame([
+      { presidentId: 'alpha', wasElected: false },
+      { presidentId: 'bravo', wasElected: false },
+      { forcedEnactment: Policy.Liberal, presidentId: 'charlie', wasElected: false }
+    ]));
+
+    expect(analysis.enactedLiberalCount).toBe(1);
+  });
+
+  it('records what an investigation reported, either way', () => {
+    const analysis = analyseGame(buildGame([
+      {
+        enacted: Policy.Fascist,
+        investigation: { reported: Policy.Fascist, targetId: 'charlie' },
+        presidentId: 'alpha',
+        wasElected: true
+      },
+      {
+        enacted: Policy.Fascist,
+        investigation: { reported: Policy.Liberal, targetId: 'delta' },
+        presidentId: 'bravo',
+        wasElected: true
+      }
+    ]));
+
+    expect(analysis.rounds[0]?.investigationDispute).toBe('charlie');
+    expect(analysis.rounds[1]?.investigationEndorsement).toBe('delta');
   });
 });

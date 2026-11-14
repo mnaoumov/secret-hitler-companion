@@ -1,3 +1,5 @@
+import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
+
 import {
   combinations,
   hypergeometricProbability
@@ -61,7 +63,7 @@ export function getDrawDistribution(deck: DeckState): number[] {
         pileSize: deck.size
       });
 
-      distribution[fascistInDraw] = (distribution[fascistInDraw] ?? 0) + pileProbability * drawProbability;
+      distribution[fascistInDraw] = ensureNonNullable(distribution[fascistInDraw]) + pileProbability * drawProbability;
     }
   }
 
@@ -115,7 +117,7 @@ export function getOrderedDrawProbability(deck: DeckState, fascistCount: number)
     return 0;
   }
 
-  return (distribution[fascistCount] ?? 0) / arrangements;
+  return ensureNonNullable(distribution[fascistCount]) / arrangements;
 }
 
 /**
@@ -189,7 +191,7 @@ export function reshuffle(enactedFascistCount: number, enactedLiberalCount: numb
 }
 
 function normalise(weights: readonly number[]): number[] {
-  const total = weights.reduce((sum, weight) => sum + (weight || 0), 0);
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
 
   if (total === 0) {
     throw new RangeError('Cannot normalise a distribution with no surviving outcomes.');

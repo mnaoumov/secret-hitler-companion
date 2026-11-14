@@ -1,3 +1,5 @@
+import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
+
 import type {
   ClaimAssessment,
   LieFinding,
@@ -289,12 +291,8 @@ export function analyseGame(game: Game): GameAnalysis {
   let lastChancellor: string | undefined;
 
   const rounds: RoundAnalysis[] = game.rounds.map((round, index) => {
-    const shuffle = shuffleTrack[index];
-    const uniform = uniformTrack[index];
-
-    if (!shuffle || !uniform) {
-      throw new Error(`Missing analysis for round ${String(index)}.`);
-    }
+    const shuffle = ensureNonNullable(shuffleTrack[index]);
+    const uniform = ensureNonNullable(uniformTrack[index]);
 
     /*
      * The check happens on election, before the legislative session, so it is governed by the
@@ -448,12 +446,12 @@ function buildModelAnalysis(round: Round, analysis: SessionAnalysis | undefined)
 
   const presidentProbability = round.presidentClaim === undefined
     ? undefined
-    : analysis.drawProbabilities[round.presidentClaim] ?? 0;
+    : ensureNonNullable(analysis.drawProbabilities[round.presidentClaim]);
 
   return {
     chancellorClaim: round.chancellorClaim === undefined
       ? undefined
-      : assessClaim(analysis.passProbabilityBounds[round.chancellorClaim] ?? { max: 0, min: 0 }),
+      : assessClaim(ensureNonNullable(analysis.passProbabilityBounds[round.chancellorClaim])),
     drawProbabilities: analysis.drawProbabilities,
     isPossible: analysis.isPossible,
     passProbabilityBounds: analysis.passProbabilityBounds,

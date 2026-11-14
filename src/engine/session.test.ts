@@ -226,3 +226,17 @@ describe('veto', () => {
     expect(drawProbabilities[3]).toBeCloseTo(165 / 680, 12);
   });
 });
+
+describe('an assumed pass', () => {
+  it('keeps only the worlds that hand over an allowed pair', () => {
+    const analysis = analyseSession({
+      allowedPassFascistCounts: [2],
+      deck: createFullDeck(),
+      discardModel: 'shuffle',
+      enacted: Policy.Fascist
+    });
+
+    expect(analysis.passProbabilityBounds[1]?.max).toBe(0);
+    expect(analysis.passProbabilityBounds[2]?.max).toBeCloseTo(1, 12);
+  });
+});

@@ -68,6 +68,7 @@
     "globals": "^17.7.0",
     "husky": "^9.1.7",
     "jiti": "^2.7.0",
+    "jsdom": "^31.0.1",
     "linkinator": "^7.6.1",
     "markdownlint": "^0.42.0",
     "markdownlint-cli2": "^0.24.0",

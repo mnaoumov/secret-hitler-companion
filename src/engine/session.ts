@@ -1,3 +1,5 @@
+import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
+
 import type { DeckState } from './deck.ts';
 
 import { hypergeometricProbability } from './combinatorics.ts';
@@ -134,10 +136,6 @@ export function analyseSession(params: AnalyseSessionParams): SessionAnalysis {
         }
       }
 
-      if (drawWeight <= 0) {
-        continue;
-      }
-
       addAt(drawWeights, drawFascistCount, drawWeight);
       addAt(deckAfterWeights, pileFascistCount - drawFascistCount, drawWeight);
       total += drawWeight;
@@ -162,14 +160,14 @@ export function analyseSession(params: AnalyseSessionParams): SessionAnalysis {
     isPossible: true,
     passProbabilityBounds: passPossibleWeights.map((possible, passFascistCount) => ({
       max: possible / total,
-      min: (passForcedWeights[passFascistCount] ?? 0) / total
+      min: ensureNonNullable(passForcedWeights[passFascistCount]) / total
     }))
   };
 }
 
 /** `noUncheckedIndexedAccess` makes a bare `array[index] += value` unsound, so accumulate here. */
 function addAt(target: number[], index: number, value: number): void {
-  target[index] = (target[index] ?? 0) + value;
+  target[index] = ensureNonNullable(target[index]) + value;
 }
 
 function getEnactmentProbability(passFascistCount: number, enacted: null | Policy): number {

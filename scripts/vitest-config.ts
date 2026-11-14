@@ -23,8 +23,17 @@ export const config = defineConfig({
       {
         test: {
           environment: 'node',
+          exclude: ['src/ui/**'],
           include: ['src/**/*.test.ts'],
           name: 'unit-tests'
+        }
+      },
+      {
+        // The interface builds real DOM nodes, so its suites need a document to build them in.
+        test: {
+          environment: 'jsdom',
+          include: ['src/ui/**/*.test.ts'],
+          name: 'unit-tests:ui'
         }
       },
       {

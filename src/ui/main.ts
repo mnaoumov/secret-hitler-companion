@@ -1,3 +1,5 @@
+import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
+
 import type {
   ClaimAssessment,
   UnusualPlay
@@ -148,7 +150,8 @@ interface Draft {
   /** Which card the President says he discarded, which is what fixes the pair he passed on. */
   presidentDiscard?: Policy | undefined;
 
-  presidentId?: string | undefined;
+  /** Never chosen: the rotation names him, and a Special Election redirects it. */
+  presidentId: string;
 
   /**
    * The questions a player has been asked and declined to answer.
@@ -256,22 +259,24 @@ const COLOURED_TOKEN_PATTERN = /(?<token>Presidency|President|Chancellor|Fascist
 /** Longest a typed name may be. Long enough for any real name, short enough to keep the row tidy. */
 const MAX_NAME_LENGTH = 16;
 
+const initialPlayers = createPlayers(MIN_PLAYER_COUNT);
+
 const state: AppState = {
-  draft: createDraft(),
+  draft: createFirstDraft(initialPlayers),
   inspectedPlayerId: undefined,
   isAnalysisVisible: false,
   isHistoryOpen: false,
   isNewGameArmed: false,
   phase: 'setup',
-  players: createPlayers(MIN_PLAYER_COUNT),
+  players: initialPlayers,
   renamingPlayerId: undefined,
   rounds: [],
   selectedRoundIndex: undefined
 };
 
-const appRoot = document.querySelector('#app');
+const appRoot = document.querySelector<HTMLElement>('#app');
 
-if (appRoot instanceof HTMLElement) {
+if (appRoot) {
   render();
 }
 
@@ -307,15 +312,20 @@ function commitRound(): void {
     ...getDraftRound(),
     assumedDrawFascistCounts: getDefaultAssumption()
   });
-  state.draft = createDraft(analyseGame({ players: state.players, rounds: state.rounds }).nextPresidentId);
+  state.draft = createDraft(ensureNonNullable(analyseGame({ players: state.players, rounds: state.rounds }).nextPresidentId));
 }
 
 /*
  * The next President is fixed by the seating, so it is filled in rather than asked for. It stays a
  * normal button row, because a Special Election or a miscount has to be correctable in one tap.
  */
-function createDraft(presidentId?: string): Draft {
+function createDraft(presidentId: string): Draft {
   return { peek: [], presidentId, refusals: new Set<Refusable>(), votes: {} };
+}
+
+/** The rulebook picks the first President at random; the app starts at the first seat. */
+function createFirstDraft(players: readonly Player[]): Draft {
+  return createDraft(ensureNonNullable(players[0]).id);
 }
 
 /*
@@ -371,17 +381,13 @@ function descendingCounts(size: number): number[] {
 
 // ---------- header ----------
 
-function describeBounds(assessment: ClaimAssessment | undefined, view?: ReadoutView): string {
-  if (!assessment) {
-    return '';
-  }
-
+function describeBounds(assessment: ClaimAssessment, chancellorClaim: number, view: ReadoutView): string {
   if (assessment.verdict === 'forced') {
     return 'forced by the President\'s own claim — he had no other card to discard';
   }
 
   if (assessment.verdict === 'impossible') {
-    return describeImpossiblePass(view);
+    return describeImpossiblePass(chancellorClaim, ensureNonNullable(view.enacted), view.presidentClaim);
   }
 
   /*
@@ -402,19 +408,15 @@ function describeBounds(assessment: ClaimAssessment | undefined, view?: ReadoutV
  * Liberal, no matter how the cards fell. Blaming the shuffle for that sent the owner looking for a
  * bug in the maths when the maths was right.
  */
-function describeImpossiblePass(view: ReadoutView | undefined): string {
-  if (!view?.enacted || view.chancellorClaim === undefined) {
-    return 'no deal of the deck produces this';
-  }
-
-  if (!canEnactFromClaimedPass(view.chancellorClaim, view.enacted)) {
-    const hand = formatHand(view.chancellorClaim, PASS_SIZE);
-    const colour = view.enacted === Policy.Fascist ? 'Fascist' : 'Liberal';
+function describeImpossiblePass(chancellorClaim: number, enacted: Policy, presidentClaim: number | undefined): string {
+  if (!canEnactFromClaimedPass(chancellorClaim, enacted)) {
+    const hand = formatHand(chancellorClaim, PASS_SIZE);
+    const colour = enacted === Policy.Fascist ? 'Fascist' : 'Liberal';
 
     return `holding ${hand} he had no ${colour} law to enact`;
   }
 
-  if (view.presidentClaim !== undefined && !areClaimsConsistent(view.presidentClaim, view.chancellorClaim)) {
+  if (presidentClaim !== undefined && !areClaimsConsistent(presidentClaim, chancellorClaim)) {
     return 'this cannot follow from the President\'s claim — he discards exactly one card';
   }
 
@@ -465,10 +467,6 @@ function describeMissingClaims(): string | undefined {
 }
 
 function describeMissingFields(analysis: GameAnalysis): string | undefined {
-  if (state.draft.presidentId === undefined) {
-    return 'Pick the President';
-  }
-
   if (state.draft.chancellorId === undefined) {
     return 'Pick the Chancellor';
   }
@@ -571,10 +569,6 @@ function getActorClassName(actor: 'chancellor' | 'president' | 'unknown'): strin
  * himself.
  */
 function getChancellorIneligibility(analysis: GameAnalysis): ReadonlyMap<string, Ineligibility> {
-  if (state.draft.presidentId === undefined) {
-    return new Map(state.players.map((player) => [player.id, { note: 'wait', reason: 'pick the President first' }]));
-  }
-
   const ineligible = new Map<string, Ineligibility>();
 
   /*
@@ -675,7 +669,7 @@ function getDiscardButtonTitle(isLocked: boolean, isMissing: boolean, hasNoChoic
 }
 
 function getDisplayName(index: number): string {
-  const typed = state.players[index]?.name.trim() ?? '';
+  const typed = ensureNonNullable(state.players[index]).name.trim();
 
   return typed === '' ? getDefaultName(index) : typed;
 }
@@ -852,12 +846,11 @@ function getLieSubject(actor: 'chancellor' | 'president' | 'unknown', view: Read
     return 'One of them is';
   }
 
-  const playerId = actor === 'president' ? view.presidentId : view.chancellorId;
-  const name = playerId === undefined ? undefined : nameOf(playerId);
+  const name = nameOf(ensureNonNullable(actor === 'president' ? view.presidentId : view.chancellorId));
   const role = actor === 'president' ? 'The President' : 'The Chancellor';
 
   // The seat keeps its capital in the parenthetical: it is the office, the same word as everywhere else.
-  return name === undefined || name === '—' ? `${role} is` : `${name} (${role}) is`;
+  return `${name} (${role}) is`;
 }
 
 function getLivingPlayers(): Player[] {
@@ -880,11 +873,7 @@ function getPeekSequences(): Policy[][] {
   return sequences;
 }
 
-function getPolicyClassName(value: Policy | undefined): string {
-  if (value === undefined) {
-    return '';
-  }
-
+function getPolicyClassName(value: Policy): string {
   return value === Policy.Fascist ? 'is-fascist' : 'is-liberal';
 }
 
@@ -903,11 +892,6 @@ function getPowerPlayWarnings(): PowerPlayWarnings {
   const appointeeId = state.draft.specialElectionTargetId;
   const appointment: string[] = [];
   const nomination: string[] = [];
-
-  if (state.draft.presidentId === undefined) {
-    return { appointment, nomination };
-  }
-
   const preview: Game = { players: state.players, rounds: [...state.rounds, getDraftRound()] };
   const successorId = getRotationSuccessorId(preview, analyseGame(preview).deadPlayerIds);
 
@@ -973,13 +957,11 @@ function getPowerTargetIneligibility(
     ineligible.set(playerId, { note: 'executed', reason: 'executed — no longer at the table' });
   }
 
-  if (selfId !== undefined) {
-    ineligible.set(selfId, {
-      note: 'President',
-      reason: 'the President cannot pick himself',
-      seat: 'president'
-    });
-  }
+  ineligible.set(selfId, {
+    note: 'President',
+    reason: 'the President cannot pick himself',
+    seat: 'president'
+  });
 
   return ineligible;
 }
@@ -999,16 +981,12 @@ function getPresidentIneligibility(analysis: GameAnalysis): ReadonlyMap<string, 
  * A recorded round is reviewed exactly as it was analysed in place, deck and all — not re-run
  * against today's deck — so tapping through the history shows what was known at the time.
  */
-function getReadoutView(committedAnalysis: GameAnalysis): ReadoutView | undefined {
+function getReadoutView(committedAnalysis: GameAnalysis): ReadoutView {
   const selected = state.selectedRoundIndex;
 
   if (selected !== undefined) {
-    const analysis = committedAnalysis.rounds[selected];
-    const round = state.rounds[selected];
-
-    if (!analysis || !round) {
-      return undefined;
-    }
+    const analysis = ensureNonNullable(committedAnalysis.rounds[selected]);
+    const round = ensureNonNullable(state.rounds[selected]);
 
     return {
       analysis,
@@ -1028,11 +1006,7 @@ function getReadoutView(committedAnalysis: GameAnalysis): ReadoutView | undefine
 
   const draftRound = getDraftRound();
   const preview: Game = { players: state.players, rounds: [...state.rounds, draftRound] };
-  const analysis = analyseGame(preview).rounds.at(-1);
-
-  if (!analysis) {
-    return undefined;
-  }
+  const analysis = ensureNonNullable(analyseGame(preview).rounds.at(-1));
 
   return {
     analysis,
@@ -1146,7 +1120,7 @@ function isChaosImminent(analysis: GameAnalysis): boolean {
 
 /** Still carrying the name it was born with, whether that was left alone or typed back in. */
 function isDefaultName(index: number): boolean {
-  const name = (state.players[index]?.name ?? '').trim();
+  const name = ensureNonNullable(state.players[index]).name.trim();
 
   return name === '' || name === getDefaultName(index);
 }
@@ -1216,14 +1190,8 @@ function isVoteComplete(): boolean {
   return getLivingPlayers().every((player) => state.draft.votes[player.id] !== undefined);
 }
 
-function nameOf(playerId: string | undefined): string {
-  if (playerId === undefined) {
-    return '—';
-  }
-
-  const index = state.players.findIndex((candidate) => candidate.id === playerId);
-
-  return index === -1 ? '—' : getDisplayName(index);
+function nameOf(playerId: string): string {
+  return getDisplayName(state.players.findIndex((candidate) => candidate.id === playerId));
 }
 
 /*
@@ -1231,26 +1199,20 @@ function nameOf(playerId: string | undefined): string {
  * mid-game must not orphan the history.
  */
 function renamePlayer(index: number, value: string): void {
-  const player = state.players[index];
-
-  if (!player) {
-    return;
-  }
+  const player = ensureNonNullable(state.players[index]);
 
   state.players[index] = { id: player.id, name: value };
 }
 
 function render(): void {
-  if (!(appRoot instanceof HTMLElement)) {
-    return;
-  }
+  const root = ensureNonNullable(appRoot);
 
   if (state.phase === 'setup') {
-    captureScrollPositions(appRoot);
+    captureScrollPositions(root);
 
-    clear(appRoot);
-    appRoot.append(renderSetup());
-    restoreScrollPositions(appRoot);
+    clear(root);
+    root.append(renderSetup());
+    restoreScrollPositions(root);
 
     return;
   }
@@ -1262,7 +1224,7 @@ function render(): void {
    * The Presidency is derived, never picked: it rotates clockwise, and a Special Election redirects
    * it. Leaving it selectable only invited it to drift out of step with the rotation.
    */
-  state.draft.presidentId = committedAnalysis.nextPresidentId;
+  state.draft.presidentId = ensureNonNullable(committedAnalysis.nextPresidentId);
 
   const view = getReadoutView(committedAnalysis);
 
@@ -1278,10 +1240,10 @@ function render(): void {
     || (!committedAnalysis.victory && (outcome === 'elected' || outcome === 'pending'));
   const showReadout = state.isAnalysisVisible && isRoundOnScreen;
 
-  captureScrollPositions(appRoot);
+  captureScrollPositions(root);
 
-  clear(appRoot);
-  appRoot.append(
+  clear(root);
+  root.append(
     renderBoard(committedAnalysis),
     ...renderPlayersBar(committedAnalysis),
     /*
@@ -1299,7 +1261,7 @@ function render(): void {
     ...(state.isHistoryOpen ? [renderHistory(committedAnalysis)] : [])
   );
 
-  restoreScrollPositions(appRoot);
+  restoreScrollPositions(root);
 }
 
 /*
@@ -1476,6 +1438,31 @@ function renderChancellorDiscard(): HTMLElement[] {
       `so he discarded the ${discarded === Policy.Fascist ? 'Fascist' : 'Liberal'} law`
     )
   )];
+}
+
+/** The Chancellor is the one seat the table chooses; the Presidency follows the rotation. */
+function renderChancellorField(ineligible: ReadonlyMap<string, Ineligibility>): HTMLElement {
+  const buttons = state.players.map((player, index) => {
+    const reason = ineligible.get(player.id)?.reason;
+
+    return element('button', {
+      className: reason === undefined ? '' : 'is-ineligible',
+      disabled: reason !== undefined,
+      onClick: () => {
+        state.draft.chancellorId = state.draft.chancellorId === player.id ? undefined : player.id;
+        render();
+      },
+      pressed: state.draft.chancellorId === player.id,
+      text: seatLabel(index),
+      title: describeSeat(index, reason)
+    });
+  });
+
+  return element('div', { className: 'field field--optional' }, [
+    element('span', { className: 'field__label is-chancellor', text: 'Chancellor' }),
+    ...buttons,
+    ...renderIneligibilityNotes(ineligible)
+  ]);
 }
 
 function renderClaimFields(): HTMLElement[] {
@@ -1657,7 +1644,7 @@ function renderDossier(playerId: string, analysis: GameAnalysis): HTMLElement {
   const executedIn = state.rounds.findIndex((round) => round.executionTargetId === playerId);
 
   if (executedIn !== -1) {
-    const executedBy = nameOf(state.rounds[executedIn]?.presidentId);
+    const executedBy = nameOf(ensureNonNullable(ensureNonNullable(state.rounds[executedIn]).presidentId));
     lines.push(element('div', {
       className: 'dossier__dead',
       text: `\u2620 executed by ${executedBy} in round ${String(executedIn + 1)}`
@@ -1706,7 +1693,7 @@ function renderDossierClaims(playerId: string): HTMLElement[] {
       'div',
       { className: 'dossier__claim' },
       renderPhrase(
-        `Investigated by ${nameOf(round.presidentId)} in round ${String(roundIndex + 1)}, ${said}`
+        `Investigated by ${nameOf(ensureNonNullable(round.presidentId))} in round ${String(roundIndex + 1)}, ${said}`
       )
     ));
   }
@@ -1730,7 +1717,7 @@ function renderDossierHeader(playerId: string, index: number): HTMLElement {
       onInput: (value) => {
         renamePlayer(index, value);
       },
-      value: state.players[index]?.name ?? ''
+      value: ensureNonNullable(state.players[index]).name
     })
     : element('span', { className: 'dossier__name', text: getDisplayName(index) });
 
@@ -1792,18 +1779,18 @@ function renderDossierHeader(playerId: string, index: number): HTMLElement {
  * which was merely long: the enacted policy is a button two rows up and nobody needs reminding it
  * is there.
  */
-function renderDrawTable(view: ReadoutView): HTMLElement {
+function renderDrawTable(view: ReadoutView, presidentClaim: number): HTMLElement {
   const rows = descendingCounts(DRAW_SIZE).map((fascistCount) =>
-    element('tr', { className: fascistCount === view.presidentClaim ? 'is-claimed' : '' }, [
+    element('tr', { className: fascistCount === presidentClaim ? 'is-claimed' : '' }, [
       element('td', {}, renderHand(fascistCount, DRAW_SIZE)),
-      element('td', { text: formatPercentage(view.analysis.shuffle.drawProbabilities[fascistCount] ?? 0) })
+      element('td', { text: formatPercentage(ensureNonNullable(view.analysis.shuffle.drawProbabilities[fascistCount])) })
     ])
   );
 
   return element('div', { className: 'claim' }, [
     element('div', { className: 'claim__title' }, [
       element('span', { className: 'is-president', text: 'President claims ' }),
-      ...renderHand(view.presidentClaim ?? 0, DRAW_SIZE),
+      ...renderHand(presidentClaim, DRAW_SIZE),
       element('span', { className: 'is-president', text: ' — what he really held:' })
     ]),
     element('table', {}, [
@@ -1831,7 +1818,7 @@ function renderEntry(analysis: GameAnalysis): HTMLElement {
   const outcome = getDraftOutcome();
   const fields = element('div', { className: 'entry__fields' }, [
     renderPresidentField(),
-    renderSeatField('Chancellor', 'chancellorId', getChancellorIneligibility(analysis)),
+    renderChancellorField(getChancellorIneligibility(analysis)),
     renderVotesField(),
     ...renderPowerPlayWarnings(getPowerPlayWarnings().nomination),
     // Nothing downstream of the vote exists until the vote is in.
@@ -1937,11 +1924,7 @@ function renderExecution(deadIds: ReadonlySet<string>, isLocked: boolean): HTMLE
  * card. Hiding the finding while showing its evidence would be theatre. Counting an unseen deck is
  * the part nobody at the table can do unaided, and that is what the switch is for.
  */
-function renderFindings(view: ReadoutView | undefined): HTMLElement[] {
-  if (view === undefined) {
-    return [];
-  }
-
+function renderFindings(view: ReadoutView): HTMLElement[] {
   const findings = [
     ...renderLies(view),
     ...renderInvestigationDispute(view),
@@ -2080,6 +2063,8 @@ function renderGovernmentRoles(view: ReadoutView): HTMLElement[] {
   ])];
 }
 
+// ---------- history ----------
+
 /*
  * A hand, one span per card, so each letter carries its own colour.
  *
@@ -2092,8 +2077,6 @@ function renderHand(fascistCount: number, size: number): HTMLElement[] {
     (_unused, index) => (index < fascistCount ? Policy.Fascist : Policy.Liberal)
   ).map((policy) => element('span', { className: getPolicyClassName(policy), text: policy }));
 }
-
-// ---------- history ----------
 
 /** The same, for a hand that arrived as text — a token matched inside a sentence. */
 function renderHandText(hand: string): HTMLElement[] {
@@ -2119,7 +2102,7 @@ function renderHistory(analysis: GameAnalysis): HTMLElement {
   const impossibleIndices = getImpossibleRoundIndices(analysis.rounds);
 
   const cards = state.rounds.map((round, index) => {
-    const roundAnalysis = analysis.rounds[index];
+    const roundAnalysis = ensureNonNullable(analysis.rounds[index]);
     /*
      * Two marks, and the difference is what kind of trouble it is.
      *
@@ -2135,15 +2118,15 @@ function renderHistory(analysis: GameAnalysis): HTMLElement {
      * (he discarded the Liberal) and FL then F (he enacted the Fascist) are both legal and both never
      * happen in a normal game.
      */
-    const isFlagged = (roundAnalysis?.lies.length ?? 0) > 0
-      || roundAnalysis?.peekContradiction === true
-      || roundAnalysis?.investigationDispute !== undefined;
+    const isFlagged = roundAnalysis.lies.length > 0
+      || roundAnalysis.peekContradiction
+      || roundAnalysis.investigationDispute !== undefined;
     /*
      * The only mark that needs the pile counted, so it is the only one the switch governs. The
      * other two are readable off the claims printed on the card beside them.
      */
     const isImpossibleTogether = state.isAnalysisVisible && impossibleIndices.has(index);
-    const isWeird = (roundAnalysis?.unusualPlays.length ?? 0) > 0;
+    const isWeird = roundAnalysis.unusualPlays.length > 0;
     const isSelected = state.selectedRoundIndex === index;
     const marks = getRoundMarks(isFlagged, isImpossibleTogether, isWeird);
 
@@ -2198,7 +2181,7 @@ function renderHistory(analysis: GameAnalysis): HTMLElement {
     ]);
 
     // Mark where the pile was rebuilt, since that is where the reasoning starts over.
-    if (analysis.rounds[index]?.didReshuffle === true) {
+    if (roundAnalysis.didReshuffle) {
       return element('div', { className: 'history__group' }, [
         card,
         element('div', { className: 'history__divider', text: 'reshuffle' })
@@ -2286,11 +2269,11 @@ function renderHistoryPower(round: Round): HTMLElement[] {
   }
 
   if (round.hitlerCheckAnswer === 'no') {
-    notes.push(renderPhrase(`${nameOf(round.chancellorId)} not Hitler`));
+    notes.push(renderPhrase(`${nameOf(ensureNonNullable(round.chancellorId))} not Hitler`));
   }
 
   if (round.hitlerCheckAnswer === 'yes') {
-    notes.push(renderPhrase(`${nameOf(round.chancellorId)} IS HITLER`));
+    notes.push(renderPhrase(`${nameOf(ensureNonNullable(round.chancellorId))} IS HITLER`));
   }
 
   return notes.map((note) => element('div', { className: 'history__power' }, note));
@@ -2299,21 +2282,17 @@ function renderHistoryPower(round: Round): HTMLElement[] {
 /** Who governed and what came of it, in the two seat colours. */
 function renderHistorySeats(round: Round): HTMLElement {
   return element('div', { className: 'history__seats' }, [
-    element('span', { className: 'is-president', text: seatLabelOf(round.presidentId) }),
+    element('span', { className: 'is-president', text: seatLabelOf(ensureNonNullable(round.presidentId)) }),
     element('span', { className: 'claim__aside', text: '/' }),
-    element('span', { className: 'is-chancellor', text: seatLabelOf(round.chancellorId) }),
+    element('span', { className: 'is-chancellor', text: seatLabelOf(ensureNonNullable(round.chancellorId)) }),
     element('span', { text: ' → ' }),
     ...renderRoundOutcomeMark(round)
   ]);
 }
 
 function renderHistoryVotes(round: Round): HTMLElement[] {
-  const votes = round.votes;
-
-  if (!votes || Object.keys(votes).length === 0) {
-    return [];
-  }
-
+  // Every living seat has to vote before a round can be filed, so a filed round always carries them.
+  const votes = ensureNonNullable(round.votes);
   const marks = state.players.map((player) => getVoteMark(votes[player.id])).join('');
 
   const jaCount = state.players.filter((player) => votes[player.id] === true).length;
@@ -2667,9 +2646,9 @@ function renderOdds(): HTMLElement[] {
    * - Two Liberals bury a Fascist and enact the Liberal, so only a hand with no Liberal in it can
    *   betray them: `k = 3`.
    */
-  const anyFascist = 1 - (distribution[0] ?? 0);
-  const twoFascists = (distribution[DRAW_SIZE] ?? 0) + (distribution[DRAW_SIZE - 1] ?? 0);
-  const allFascist = distribution[DRAW_SIZE] ?? 0;
+  const anyFascist = 1 - ensureNonNullable(distribution[0]);
+  const allFascist = ensureNonNullable(distribution[DRAW_SIZE]);
+  const twoFascists = allFascist + ensureNonNullable(distribution[DRAW_SIZE - 1]);
 
   const rows = [
     { chancellor: 'Fascist', fascistLaw: anyFascist, president: 'Fascist' },
@@ -2718,15 +2697,18 @@ function renderOddsRow(label: string, fascistLaw: number): HTMLElement {
   ]);
 }
 
-function renderPassClaim(view: ReadoutView): HTMLElement {
+function renderPassClaim(view: ReadoutView, chancellorClaim: number): HTMLElement {
+  // The engine scores every claim it is given, so a claim on the record always has its assessment.
+  const assessment = ensureNonNullable(view.analysis.shuffle.chancellorClaim);
+
   return element('div', { className: 'claim' }, [
     element('div', { className: 'claim__title' }, [
       element('span', { className: 'is-chancellor', text: 'Chancellor claims ' }),
-      ...renderHand(view.chancellorClaim ?? 0, PASS_SIZE)
+      ...renderHand(chancellorClaim, PASS_SIZE)
     ]),
     element('div', { className: 'field' }, [
-      renderVerdict(view.analysis.shuffle.chancellorClaim),
-      element('span', { className: 'deck__note' }, renderPhrase(describeBounds(view.analysis.shuffle.chancellorClaim, view)))
+      renderVerdict(assessment),
+      element('span', { className: 'deck__note' }, renderPhrase(describeBounds(assessment, chancellorClaim, view)))
     ])
   ]);
 }
@@ -3124,12 +3106,12 @@ function renderPresidentField(): HTMLElement {
   ]);
 }
 
-function renderReadout(view: ReadoutView | undefined): HTMLElement {
-  const isRecorded = view?.isRecorded === true;
-  const heading = view && isRecorded ? `Round ${String(view.roundNumber)} — the shuffle` : 'What the shuffle says';
+function renderReadout(view: ReadoutView): HTMLElement {
+  const isRecorded = view.isRecorded;
+  const heading = isRecorded ? `Round ${String(view.roundNumber)} — the shuffle` : 'What the shuffle says';
   const backButton = isRecorded ? [renderBackToCurrent()] : [];
 
-  const deck = view?.deckBefore ?? { fascistCountProbabilities: [], size: 0 };
+  const deck = view.deckBefore;
   const panel = element('section', { className: 'panel panel--readout' }, [
     element('div', { className: 'field' }, [
       element('h2', { className: 'panel__heading', text: heading }),
@@ -3138,13 +3120,13 @@ function renderReadout(view: ReadoutView | undefined): HTMLElement {
     renderDeck(deck)
   ]);
 
-  if (view !== undefined && !view.isRecorded && getDraftOutcome() === 'pending') {
+  if (!view.isRecorded && getDraftOutcome() === 'pending') {
     panel.append(...renderOdds());
 
     return panel;
   }
 
-  if (!view?.enacted) {
+  if (!view.enacted) {
     /*
      * No forecast of the draw is shown, deliberately.
      *
@@ -3172,11 +3154,11 @@ function renderReadout(view: ReadoutView | undefined): HTMLElement {
   }
 
   if (view.presidentClaim !== undefined) {
-    panel.append(renderDrawTable(view));
+    panel.append(renderDrawTable(view, view.presidentClaim));
   }
 
   if (view.chancellorClaim !== undefined) {
-    panel.append(renderPassClaim(view));
+    panel.append(renderPassClaim(view, view.chancellorClaim));
   }
 
   panel.append(...renderPeekClaim(view));
@@ -3269,34 +3251,6 @@ function renderRoundOutcomeMark(round: Round): HTMLElement[] {
   return [element('span', { className: getPolicyClassName(round.enacted), text: round.enacted })];
 }
 
-function renderSeatField(
-  label: string,
-  key: 'chancellorId' | 'presidentId',
-  ineligible: ReadonlyMap<string, Ineligibility>
-): HTMLElement {
-  const buttons = state.players.map((player, index) => {
-    const reason = ineligible.get(player.id)?.reason;
-
-    return element('button', {
-      className: reason === undefined ? '' : 'is-ineligible',
-      disabled: reason !== undefined,
-      onClick: () => {
-        state.draft[key] = state.draft[key] === player.id ? undefined : player.id;
-        render();
-      },
-      pressed: state.draft[key] === player.id,
-      text: seatLabel(index),
-      title: describeSeat(index, reason)
-    });
-  });
-
-  return element('div', { className: 'field field--optional' }, [
-    element('span', { className: `field__label is-${key === 'presidentId' ? 'president' : 'chancellor'}`, text: label }),
-    ...buttons,
-    ...renderIneligibilityNotes(ineligible)
-  ]);
-}
-
 /*
  * Everything that has to be true before the first nomination, and nothing that changes after it.
  * Seat count, who is sitting where, and what they are called.
@@ -3354,7 +3308,7 @@ function renderSetup(): HTMLElement {
       onClick: () => {
         state.phase = 'playing';
         state.rounds = [];
-        state.draft = createDraft();
+        state.draft = createFirstDraft(state.players);
         render();
       },
       text: 'Start game'
@@ -3386,7 +3340,7 @@ function renderSpecialElectionNote(): HTMLElement[] {
     'span',
     { className: 'deck__note' },
     renderPhrase(
-      `appointed by ${nameOf(previous.presidentId)} with a Special Election — the rotation resumes with ${nameOf(nextId)}`
+      `appointed by ${nameOf(ensureNonNullable(previous.presidentId))} with a Special Election — the rotation resumes with ${nameOf(ensureNonNullable(nextId))}`
     )
   )];
 }
@@ -3413,10 +3367,8 @@ function renderUnusualPlays(plays: readonly UnusualPlay[]): HTMLElement[] {
   );
 }
 
-function renderVerdict(assessment: ClaimAssessment | undefined): HTMLElement {
-  const verdict = assessment?.verdict ?? 'possible';
-
-  return element('span', { className: `verdict verdict--${verdict}`, text: verdict });
+function renderVerdict(assessment: ClaimAssessment): HTMLElement {
+  return element('span', { className: `verdict verdict--${assessment.verdict}`, text: assessment.verdict });
 }
 
 function renderVictory(analysis: GameAnalysis): HTMLElement[] {
@@ -3533,10 +3485,8 @@ function seatLabel(index: number): string {
   return `P${String(index + 1)}`;
 }
 
-function seatLabelOf(playerId: string | undefined): string {
-  const index = state.players.findIndex((player) => player.id === playerId);
-
-  return index === -1 ? '—' : seatLabel(index);
+function seatLabelOf(playerId: string): string {
+  return seatLabel(state.players.findIndex((player) => player.id === playerId));
 }
 
 function setPlayerCount(count: number): void {
@@ -3558,7 +3508,7 @@ function setPlayerCount(count: number): void {
 function startNewGame(): void {
   state.phase = 'setup';
   state.rounds = [];
-  state.draft = createDraft();
+  state.draft = createFirstDraft(state.players);
   state.inspectedPlayerId = undefined;
   state.isNewGameArmed = false;
   state.renamingPlayerId = undefined;
@@ -3567,12 +3517,9 @@ function startNewGame(): void {
 
 /** Moves the whole player, id included, so nothing recorded against them is orphaned. */
 function swapPlayers(from: number, to: number): void {
-  const first = state.players[from];
-  const second = state.players[to];
-
-  if (!first || !second) {
-    return;
-  }
+  // The arrows that would step off either end are disabled, so both seats always exist.
+  const first = ensureNonNullable(state.players[from]);
+  const second = ensureNonNullable(state.players[to]);
 
   state.players[from] = second;
   state.players[to] = first;

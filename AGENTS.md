@@ -263,6 +263,18 @@ and then re-running. Leaving one is not enough.
 
 ## Testing
 
+**Coverage is gated at 100%** of lines, functions, branches and statements. `npm run test:coverage`
+fails below it, and CI runs that script rather than `npm run test`. An unreachable defensive branch is
+removed rather than excluded: an index that is always in range reads through `ensureNonNullable`
+(`@mnaoumov/typescript-lib/type-guards`) instead of `?? 0`, so there is no arm no input can reach.
+
+**The interface is tested in jsdom** (the `unit-tests:ui` vitest project, `src/ui/**/*.test.ts`).
+`main.ts` keeps its state at module level and renders into `#app` the moment it is imported, so
+`main.test.ts` gives every test a fresh document and a freshly imported copy of the module, then plays
+the game by tapping the real buttons, found by their label and by the `.field` row they sit in. A test
+that needs a later stage of the game gets there through the same taps (`startInTheZone`), never by
+reaching into the state.
+
 `src/engine/spreadsheet-fixture.ts` is the specification for `combinatorics.ts`: all 78 deck
 compositions from the owner's spreadsheet, computed there by sequential draw-without-replacement
 rather than binomial coefficients, so matching it is a genuine cross-check.

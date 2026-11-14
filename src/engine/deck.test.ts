@@ -13,6 +13,7 @@ import {
   getExactFascistCount,
   getOrderedDrawProbability,
   getTopCardFascistProbability,
+  isDeckPossible,
   removeRevealedTopCard,
   reshuffle
 } from './deck.ts';
@@ -183,5 +184,29 @@ describe('an ordered peek at the top three', () => {
     );
 
     expect(total).toBeCloseTo(1, 12);
+  });
+});
+
+describe('deck edge cases', () => {
+  it('refuses a pile that cannot hold the Fascist count', () => {
+    expect(() => createKnownDeck(-1, 5)).toThrow(RangeError);
+    expect(() => createKnownDeck(6, 5)).toThrow(RangeError);
+  });
+
+  it('gives no ordered chance to a count three cards cannot hold', () => {
+    expect(getOrderedDrawProbability(createFullDeck(), 4)).toBe(0);
+  });
+
+  it('gives an empty pile no chance of a Fascist on top', () => {
+    expect(getTopCardFascistProbability(createKnownDeck(0, 0))).toBe(0);
+  });
+
+  it('knows whether any composition survives', () => {
+    expect(isDeckPossible(createFullDeck())).toBe(true);
+    expect(isDeckPossible({ fascistCountProbabilities: [0, 0], size: 3 })).toBe(false);
+  });
+
+  it('refuses to reveal the top card of an empty pile', () => {
+    expect(() => removeRevealedTopCard(createKnownDeck(0, 0), Policy.Fascist)).toThrow(RangeError);
   });
 });

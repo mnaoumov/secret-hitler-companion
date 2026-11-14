@@ -4,7 +4,10 @@ import {
   it
 } from 'vitest';
 
-import { createFullDeck } from './deck.ts';
+import {
+  createFullDeck,
+  createKnownDeck
+} from './deck.ts';
 import { Policy } from './policy.ts';
 import {
   Allegiance,
@@ -101,5 +104,13 @@ describe('who was in the government', () => {
 
     expect(fascistLaw.get(`${Allegiance.Liberal}-${Allegiance.Liberal}`) ?? 0)
       .toBeLessThan(liberalLaw.get(`${Allegiance.Liberal}-${Allegiance.Liberal}`) ?? 0);
+  });
+});
+
+describe('a record no pairing explains', () => {
+  it('gives every pairing nothing rather than dividing by zero', () => {
+    const odds = analyse({ deck: createKnownDeck(0, 6), enacted: Policy.Fascist });
+
+    expect([...odds.values()]).toEqual([0, 0, 0, 0]);
   });
 });
