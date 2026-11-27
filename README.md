@@ -26,6 +26,10 @@ It runs on one shared screen — cast to a television, or a tablet passed around
   asking — he held two and one is face up on the table — so it is worked out and shown.
 - **Lets you condition on a claim.** Trust or doubt any President's claim and every later round is
   recomputed against that assumption.
+- **Survives a reload.** The game in progress — every filed round and the one being entered — is kept
+  in the browser, so a casting tab that restarts, a tablet that evicts the page or a redeploy resumes
+  where the table left off. **New game** is the way to start over. A private window or blocked storage
+  still gives a working app; it just does not remember.
 
 ## What it deliberately does not do
 

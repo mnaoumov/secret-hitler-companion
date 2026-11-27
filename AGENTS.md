@@ -145,6 +145,15 @@ the table could do itself and the thing every later number is read against.
   - `spreadsheet-fixture.ts` — **generated**; every row of the owner's original spreadsheet.
 - **`src/ui/`** — vanilla TS, no framework. `main.ts` re-renders the whole tree on every change,
   which is cheap at this size and removes a class of state bugs.
+  - `persistence.ts` — the game in `localStorage`, under one key with a `STORAGE_VERSION`. `render()`
+    saves after building the tree, so every change is saved without any handler having to remember.
+    It saves the game (players, rounds, the draft, the phase, the analysis switch), never where the
+    screen was: an open overlay, a dossier, a reviewed round or an armed **New game** start closed.
+    A stored game from another version, or one that fails the shape check, is removed and ignored.
+    One that passes the check but makes the first render throw is dropped too, and the app starts
+    fresh (`startApp`). **Bump `STORAGE_VERSION` whenever the stored shape changes meaning**, because
+    a game is discarded rather than migrated. Every storage call sits in a try/catch, so a private
+    window still plays. Only public information is stored, so keeping it leaks nothing.
 - **`scripts/`** — npm script entry points (`jiti scripts/<name>.ts`), from `typescript-template`.
   - **The tooling comes from the published `@mnaoumov` packages, not from copies.** Each entry point runs
     inside `wrapCliTask` (`@mnaoumov/typescript-dev-toolkit/cli-utils`), which also carries the
