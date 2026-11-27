@@ -1,5 +1,7 @@
 # Secret Hitler Companion
 
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/mnaoumov) [![CI](https://img.shields.io/github/actions/workflow/status/mnaoumov/secret-hitler-companion/ci.yml?branch=main&label=CI)](https://github.com/mnaoumov/secret-hitler-companion/actions/workflows/ci.yml) [![License](https://img.shields.io/github/license/mnaoumov/secret-hitler-companion)](https://github.com/mnaoumov/secret-hitler-companion/blob/main/LICENSE)
+
 A companion for a live, in-person game of [Secret Hitler](https://www.secrethitler.com/). Type in
 what publicly happened each round; it keeps the government history and works out what the **shuffle**
 says about every claim players make about cards nobody else saw.
