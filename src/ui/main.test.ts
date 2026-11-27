@@ -629,6 +629,152 @@ describe('a new game', () => {
   });
 });
 
+describe('undoing a round', () => {
+  function isPressed(button: HTMLButtonElement): boolean {
+    return button.getAttribute('aria-pressed') === 'true';
+  }
+
+  it('is not offered before a round is filed', async () => {
+    await startGame();
+
+    expect(findButtons('Undo round')).toHaveLength(0);
+  });
+
+  it('asks first, then puts the round back into the form to be corrected', async () => {
+    await startGame();
+    fascistRound('P3');
+    save();
+    expect(root.querySelectorAll('.pip--fascist')).toHaveLength(1);
+
+    tap(findButton('Undo round'));
+    tap(findButton('keep it'));
+    expect(root.querySelectorAll('.pip--fascist')).toHaveLength(1);
+
+    tap(findButton('Undo round'));
+    tap(findButton('Take back round 1'));
+    expect(root.querySelectorAll('.pip--fascist')).toHaveLength(0);
+    expect(findButtons('Undo round')).toHaveLength(0);
+    expect(isPressed(inField('Chancellor', 'P3'))).toBe(true);
+    expect(isPressed(inField('Law enacted', 'Fascist'))).toBe(true);
+    expect(isPressed(inField('President claims discarded law', 'Liberal'))).toBe(true);
+    expect(missing()).toBe('ready');
+
+    tap(inField('Law enacted', 'Liberal'));
+    tap(inField('Chancellor claims received laws', 'LL'));
+    tap(inField('President claims received laws', 'FLL'));
+    tap(inField('President claims discarded law', 'Fascist'));
+    save();
+    expect(root.querySelectorAll('.pip--fascist')).toHaveLength(0);
+    expect(root.querySelectorAll('.pip--liberal')).toHaveLength(1);
+  });
+
+  it('takes rounds back one at a time, latest first', async () => {
+    await startGame();
+    fascistRound('P3');
+    save();
+    playRound({ chancellor: 'P4', isElected: false });
+    save();
+
+    tap(findButton('Undo round'));
+    tap(findButton('Take back round 2'));
+    expect(isPressed(inField('Chancellor', 'P4'))).toBe(true);
+    expect(missing()).toBe('ready');
+
+    tap(findButton('Undo round'));
+    tap(findButton('Take back round 1'));
+    expect(isPressed(inField('Chancellor', 'P3'))).toBe(true);
+  });
+
+  it('cannot be armed together with a new game', async () => {
+    await startGame();
+    fascistRound('P3');
+    save();
+
+    tap(findButton('Undo round'));
+    tap(findButton('New game'));
+    expect(findButtons('Take back round 1')).toHaveLength(0);
+    expect(findButtons('Discard this game')).toHaveLength(1);
+
+    tap(findButton('Undo round'));
+    expect(findButtons('Discard this game')).toHaveLength(0);
+    expect(findButtons('Take back round 1')).toHaveLength(1);
+  });
+
+  it('keeps the answers a player refused, refused', async () => {
+    await startGame();
+    playRound({ chancellor: 'P3', enact: 'Fascist' });
+    tap(inField('Chancellor claims received laws', 'Refused to answer'));
+    tap(inField('President claims received laws', 'Refused to answer'));
+    save();
+    playRound({ chancellor: 'P4', chancellorClaim: 'FF', enact: 'Fascist', presidentClaim: 'FFL' });
+    tap(inField('President claims discarded law', 'Refused to answer'));
+    save();
+
+    tap(findButton('Undo round'));
+    tap(findButton('Take back round 2'));
+    expect(isPressed(inField('President claims discarded law', 'Refused to answer'))).toBe(true);
+    expect(missing()).toBe('ready');
+
+    tap(findButton('Undo round'));
+    tap(findButton('Take back round 1'));
+    expect(isPressed(inField('Chancellor claims received laws', 'Refused to answer'))).toBe(true);
+    expect(isPressed(inField('President claims received laws', 'Refused to answer'))).toBe(true);
+    expect(missing()).toBe('ready');
+  });
+
+  it('takes the power back with the round that granted it', async () => {
+    await startGame(7);
+    fascistRound('P3');
+    save();
+    fascistRound('P4');
+    tap(inField('Investigate', 'P5'));
+    tap(inField('President claims that investigated player belongs to', 'Refused to answer'));
+    save();
+
+    tap(findButton('Undo round'));
+    tap(findButton('Take back round 2'));
+    expect(isPressed(inField('Investigate', 'P5'))).toBe(true);
+    expect(isPressed(inField('President claims that investigated player belongs to', 'Refused to answer'))).toBe(true);
+    expect(missing()).toBe('ready');
+
+    tap(inField('President claims that investigated player belongs to', 'Liberal party'));
+    save();
+    tap(findButton('Undo round'));
+    tap(findButton('Take back round 2'));
+    expect(isPressed(inField('President claims that investigated player belongs to', 'Liberal party'))).toBe(true);
+  });
+
+  it('brings a peek back as said, or as refused', async () => {
+    await startInTheZone();
+
+    tap(findButton('Undo round'));
+    tap(findButton('Take back round 3'));
+    expect(isPressed(inField('Peek says', 'FFL'))).toBe(true);
+
+    tap(inField('Peek says', 'Refused to answer'));
+    save();
+    tap(findButton('Undo round'));
+    tap(findButton('Take back round 3'));
+    expect(isPressed(inField('Peek says', 'Refused to answer'))).toBe(true);
+    expect(missing()).toBe('ready');
+  });
+
+  it('takes back the round that ended the game', async () => {
+    await startInTheZone();
+    playRound({ chancellor: 'P1' });
+    tap(inField('Is Hitler?', 'IS HITLER'));
+    save();
+    expect(pageText()).toContain('Fascist team won');
+
+    tap(findButton('Undo round'));
+    tap(findButton('Take back round 4'));
+    expect(pageText()).not.toContain('Fascist team won');
+    expect(isPressed(inField('Is Hitler?', 'IS HITLER'))).toBe(true);
+    tap(inField('Is Hitler?', 'not Hitler'));
+    expect(missing()).toBe('Which law was enacted?');
+  });
+});
+
 describe('a reload', () => {
   it('resumes the game where the table left it, mid-round', async () => {
     await startGame();

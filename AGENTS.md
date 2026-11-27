@@ -148,7 +148,7 @@ the table could do itself and the thing every later number is read against.
   - `persistence.ts` — the game in `localStorage`, under one key with a `STORAGE_VERSION`. `render()`
     saves after building the tree, so every change is saved without any handler having to remember.
     It saves the game (players, rounds, the draft, the phase, the analysis switch), never where the
-    screen was: an open overlay, a dossier, a reviewed round or an armed **New game** start closed.
+    screen was: an open overlay, a dossier, a reviewed round or an armed **New game** or **Undo round** start closed.
     A stored game from another version, or one that fails the shape check, is removed and ignored.
     One that passes the check but makes the first render throw is dropped too, and the app starts
     fresh (`startApp`). **Bump `STORAGE_VERSION` whenever the stored shape changes meaning**, because
