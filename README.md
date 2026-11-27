@@ -30,6 +30,10 @@ It runs on one shared screen — cast to a television, or a tablet passed around
   in the browser, so a casting tab that restarts, a tablet that evicts the page or a redeploy resumes
   where the table left off. **New game** is the way to start over. A private window or blocked storage
   still gives a working app; it just does not remember.
+- **Takes a filed round back.** A mis-tapped vote, outcome or claim noticed only after *save round* is
+  one **Undo round** away, confirmed by a second tap: the round goes back into the form with every
+  answer, refusal and presidential power it held, to be corrected and saved again. Tap it again to take
+  back the round before.
 
 ## What it deliberately does not do
 

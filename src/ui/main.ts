@@ -98,6 +98,9 @@ interface AppState {
   /** Whether "New game" has been tapped once and is waiting to be confirmed. */
   isNewGameArmed: boolean;
 
+  /** Whether "Undo round" has been tapped once and is waiting to be confirmed. */
+  isUndoArmed: boolean;
+
   /**
    * Seating and names belong to setup, not to play.
    *
@@ -339,6 +342,7 @@ function createInitialState(): AppState {
     isAnalysisVisible: false,
     isHistoryOpen: false,
     isNewGameArmed: false,
+    isUndoArmed: false,
     phase: 'setup',
     players,
     renamingPlayerId: undefined,
@@ -1067,6 +1071,46 @@ function getRoundMarks(isFlagged: boolean, isImpossibleTogether: boolean, isWeir
   return marks;
 }
 
+/**
+ * The answers a filed round shows as declined.
+ *
+ * A filed round was complete, so every question it was asked and holds no answer to is one the
+ * player refused. The rules here are the ones the form asks by: no claims for a rejected government
+ * or for a Chancellor who has just said he is Hitler, the discard only after the hand, and the
+ * report and the peek only where that power was granted.
+ */
+function getRoundRefusals(round: Round, analysis: GameAnalysis): Set<Refusable> {
+  const refusals = new Set<Refusable>();
+
+  if (!round.wasElected || round.hitlerCheckAnswer === 'yes') {
+    return refusals;
+  }
+
+  if (round.chancellorClaim === undefined) {
+    refusals.add('chancellorClaim');
+  }
+
+  if (round.presidentClaim === undefined) {
+    refusals.add('presidentClaim');
+  } else if (round.presidentDiscard === undefined) {
+    refusals.add('presidentDiscard');
+  }
+
+  if (round.investigation !== undefined && round.investigation.reported === undefined) {
+    refusals.add('investigationReport');
+  }
+
+  if (
+    round.peek === undefined
+    && round.enacted === Policy.Fascist
+    && getPowerForFascistPolicy(state.players.length, analysis.enactedFascistCount + 1) === 'policyPeek'
+  ) {
+    refusals.add('peek');
+  }
+
+  return refusals;
+}
+
 function getSeatLetter(round: Round, playerId: string): string | undefined {
   if (round.presidentId === playerId) {
     return 'P';
@@ -1113,6 +1157,8 @@ function getVoteMark(vote: boolean | undefined): string {
   return vote ? '\u2713' : '\u2717';
 }
 
+// ---------- readout ----------
+
 function getVoteWord(vote: boolean | undefined): string {
   if (vote === undefined) {
     return '—';
@@ -1120,8 +1166,6 @@ function getVoteWord(vote: boolean | undefined): string {
 
   return vote ? 'ja' : 'nein';
 }
-
-// ---------- readout ----------
 
 /** Whether a question has been settled either way, which is what the save button waits on. */
 function isAnswered(question: Refusable, value: unknown): boolean {
@@ -2031,6 +2075,8 @@ function renderGovernmentRoles(view: ReadoutView): HTMLElement[] {
   ])];
 }
 
+// ---------- history ----------
+
 /*
  * A hand, one span per card, so each letter carries its own colour.
  *
@@ -2043,8 +2089,6 @@ function renderHand(fascistCount: number, size: number): HTMLElement[] {
     (_unused, index) => (index < fascistCount ? Policy.Fascist : Policy.Liberal)
   ).map((policy) => element('span', { className: getPolicyClassName(policy), text: policy }));
 }
-
-// ---------- history ----------
 
 /** The same, for a hand that arrived as text — a token matched inside a sentence. */
 function renderHandText(hand: string): HTMLElement[] {
@@ -2570,6 +2614,7 @@ function renderNewGame(): HTMLElement[] {
         startNewGame();
       } else {
         state.isNewGameArmed = true;
+        state.isUndoArmed = false;
       }
 
       render();
@@ -2795,6 +2840,7 @@ function renderPlayersBar(analysis: GameAnalysis): HTMLElement[] {
    */
   const bar = element('div', { className: 'players' }, [
     ...renderNewGame(),
+    ...renderUndoRound(),
     renderAnalysisToggle(),
     renderHistoryButton(),
     element('span', { className: 'track__label', text: 'Players' }),
@@ -3382,6 +3428,51 @@ function renderTree(): void {
   restoreScrollPositions(root);
 }
 
+/*
+ * Takes back the last filed round, for a vote, an outcome or a claim mis-tapped and noticed only
+ * after "save round".
+ *
+ * The round goes back into the form as the draft, so it is corrected and filed again rather than
+ * typed out from nothing, and tapping it again takes back the round before. It asks first, the same
+ * way "New game" does, because it removes a public record and drops whatever has been entered for
+ * the round after it.
+ */
+function renderUndoRound(): HTMLElement[] {
+  if (state.rounds.length === 0) {
+    return [];
+  }
+
+  if (state.isUndoArmed) {
+    return [
+      element('button', {
+        className: 'is-fascist',
+        onClick: () => {
+          undoLastRound();
+          render();
+        },
+        pressed: true,
+        text: `Take back round ${String(state.rounds.length)}`
+      }),
+      element('button', {
+        onClick: () => {
+          state.isUndoArmed = false;
+          render();
+        },
+        text: 'keep it'
+      })
+    ];
+  }
+
+  return [element('button', {
+    onClick: () => {
+      state.isUndoArmed = true;
+      state.isNewGameArmed = false;
+      render();
+    },
+    text: 'Undo round'
+  })];
+}
+
 function renderUnusualPlays(plays: readonly UnusualPlay[]): HTMLElement[] {
   return plays.map((play) =>
     element('p', { className: 'weird' }, [
@@ -3520,6 +3611,7 @@ function restoreState(saved: SavedGame): AppState {
     isAnalysisVisible: saved.isAnalysisVisible,
     isHistoryOpen: false,
     isNewGameArmed: false,
+    isUndoArmed: false,
     phase: saved.phase,
     players: [...saved.players],
     renamingPlayerId: undefined,
@@ -3539,11 +3631,11 @@ function seatLabel(index: number): string {
   return `P${String(index + 1)}`;
 }
 
+// ---------- shared helpers ----------
+
 function seatLabelOf(playerId: string): string {
   return seatLabel(state.players.findIndex((player) => player.id === playerId));
 }
-
-// ---------- shared helpers ----------
 
 function setPlayerCount(count: number): void {
   // Keep the names already typed; only add or drop seats at the end.
@@ -3589,6 +3681,7 @@ function startNewGame(): void {
   state.draft = createFirstDraft(state.players);
   state.inspectedPlayerId = undefined;
   state.isNewGameArmed = false;
+  state.isUndoArmed = false;
   state.renamingPlayerId = undefined;
   state.selectedRoundIndex = undefined;
 }
@@ -3668,4 +3761,40 @@ function toSavedGame(): SavedGame {
     players: state.players,
     rounds: state.rounds
   };
+}
+
+/**
+ * Removes the last filed round and makes it the draft again, answers and powers included.
+ *
+ * The power belongs to the round that granted it, so an investigation, a peek, an execution or a
+ * Special Election comes back with the round and is taken back with it. The vote comes back
+ * confirmed, because it was. Any assumption narrowed in the history is not kept: the round is
+ * filed again with the default one, as any newly saved round is.
+ */
+function undoLastRound(): void {
+  const round = ensureNonNullable(state.rounds.pop());
+  const analysis = analyseGame({ players: state.players, rounds: state.rounds });
+
+  state.draft = {
+    chancellorClaim: round.chancellorClaim,
+    chancellorId: round.chancellorId,
+    enacted: round.enacted,
+    executionTargetId: round.executionTargetId,
+    forcedEnactment: round.forcedEnactment,
+    hitlerCheckAnswer: round.hitlerCheckAnswer,
+    investigationReported: round.investigation?.reported,
+    investigationTargetId: round.investigation?.targetId,
+    isVetoed: round.isVetoed,
+    isVoteConfirmed: true,
+    peek: [...round.peek ?? []],
+    presidentClaim: round.presidentClaim,
+    presidentDiscard: round.presidentDiscard,
+    presidentId: ensureNonNullable(round.presidentId),
+    refusals: getRoundRefusals(round, analysis),
+    specialElectionTargetId: round.specialElectionTargetId,
+    votes: { ...round.votes },
+    wasExecutedPlayerHitler: round.wasExecutedPlayerHitler
+  };
+  state.isUndoArmed = false;
+  state.selectedRoundIndex = undefined;
 }
