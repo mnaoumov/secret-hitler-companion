@@ -12,6 +12,7 @@ import type {
   Round,
   RoundAnalysis
 } from '../engine/game.ts';
+import type { SavedGame } from './persistence.ts';
 
 import {
   areClaimsConsistent,
@@ -58,6 +59,11 @@ import {
   formatPercentage,
   textInput
 } from './dom.ts';
+import {
+  clearSavedGame,
+  loadSavedGame,
+  saveGame
+} from './persistence.ts';
 
 /* eslint-disable typescript-dev-toolkit/readonly-interface-members -- AppState and Draft are the app's live state, which every handler updates in place before re-rendering. */
 interface AppState {
@@ -221,6 +227,9 @@ interface ReadoutView {
 /** A question that may be answered or explicitly declined. */
 type Refusable = 'chancellorClaim' | 'investigationReport' | 'peek' | 'presidentClaim' | 'presidentDiscard';
 
+/** Every {@link Refusable}, so a stored refusal can be told from one another build wrote. */
+const REFUSABLE_QUESTIONS: readonly Refusable[] = ['chancellorClaim', 'investigationReport', 'peek', 'presidentClaim', 'presidentDiscard'];
+
 /** The badge on a history card. Keyed separately from its wording so the label can be a phrase. */
 interface RoundMark {
   readonly key: string;
@@ -259,25 +268,18 @@ const COLOURED_TOKEN_PATTERN = /(?<token>Presidency|President|Chancellor|Fascist
 /** Longest a typed name may be. Long enough for any real name, short enough to keep the row tidy. */
 const MAX_NAME_LENGTH = 16;
 
-const initialPlayers = createPlayers(MIN_PLAYER_COUNT);
-
-const state: AppState = {
-  draft: createFirstDraft(initialPlayers),
-  inspectedPlayerId: undefined,
-  isAnalysisVisible: false,
-  isHistoryOpen: false,
-  isNewGameArmed: false,
-  phase: 'setup',
-  players: initialPlayers,
-  renamingPlayerId: undefined,
-  rounds: [],
-  selectedRoundIndex: undefined
-};
+/*
+ * A reload must not cost the table its game: a casting tab restarts, a tablet browser evicts the tab,
+ * a redeploy reloads the page. Every render writes the game to browser storage, and the module picks
+ * it up here before its first render.
+ */
+const savedGame = loadSavedGame();
+const state: AppState = savedGame ? restoreState(savedGame) : createInitialState();
 
 const appRoot = document.querySelector<HTMLElement>('#app');
 
 if (appRoot) {
-  render();
+  startApp(savedGame !== undefined);
 }
 
 /*
@@ -326,6 +328,23 @@ function createDraft(presidentId: string): Draft {
 /** The rulebook picks the first President at random; the app starts at the first seat. */
 function createFirstDraft(players: readonly Player[]): Draft {
   return createDraft(ensureNonNullable(players[0]).id);
+}
+
+function createInitialState(): AppState {
+  const players = createPlayers(MIN_PLAYER_COUNT);
+
+  return {
+    draft: createFirstDraft(players),
+    inspectedPlayerId: undefined,
+    isAnalysisVisible: false,
+    isHistoryOpen: false,
+    isNewGameArmed: false,
+    phase: 'setup',
+    players,
+    renamingPlayerId: undefined,
+    rounds: [],
+    selectedRoundIndex: undefined
+  };
 }
 
 /*
@@ -1204,64 +1223,13 @@ function renamePlayer(index: number, value: string): void {
   state.players[index] = { id: player.id, name: value };
 }
 
+/*
+ * Every change ends in a render, so saving here is saving after every change — with no handler able
+ * to forget it.
+ */
 function render(): void {
-  const root = ensureNonNullable(appRoot);
-
-  if (state.phase === 'setup') {
-    captureScrollPositions(root);
-
-    clear(root);
-    root.append(renderSetup());
-    restoreScrollPositions(root);
-
-    return;
-  }
-
-  const committed: Game = { players: state.players, rounds: state.rounds };
-  const committedAnalysis = analyseGame(committed);
-
-  /*
-   * The Presidency is derived, never picked: it rotates clockwise, and a Special Election redirects
-   * it. Leaving it selectable only invited it to drift out of step with the rotation.
-   */
-  state.draft.presidentId = ensureNonNullable(committedAnalysis.nextPresidentId);
-
-  const view = getReadoutView(committedAnalysis);
-
-  /*
-   * Shown while the vote is still open — where the odds inform it, behind the table's agreement —
-   * and once a government has formed, where the claims are scored. A rejected government never
-   * reaches the deck and a decided game draws no more cards, so neither shows anything. Reviewing a
-   * recorded round always shows it.
-   */
-  const isReviewing = state.selectedRoundIndex !== undefined;
-  const outcome = getDraftOutcome();
-  const isRoundOnScreen = isReviewing
-    || (!committedAnalysis.victory && (outcome === 'elected' || outcome === 'pending'));
-  const showReadout = state.isAnalysisVisible && isRoundOnScreen;
-
-  captureScrollPositions(root);
-
-  clear(root);
-  root.append(
-    renderBoard(committedAnalysis),
-    ...renderPlayersBar(committedAnalysis),
-    /*
-     * Reads the round being entered, not just the filed ones. The contradiction is complete the
-     * moment the last man answers, and waiting for the legislation to be typed in would report it
-     * after the table has already moved on to a session that cannot happen.
-     */
-    ...renderImpossibleHitler(analyseGame({ players: state.players, rounds: [...state.rounds, getDraftRound()] })),
-    ...renderVictory(committedAnalysis),
-    element('div', { className: 'main' }, [
-      ...(committedAnalysis.victory ? [] : [renderEntry(committedAnalysis)]),
-      ...(isRoundOnScreen ? renderFindings(view) : []),
-      ...(showReadout ? [renderReadout(view)] : [])
-    ]),
-    ...(state.isHistoryOpen ? [renderHistory(committedAnalysis)] : [])
-  );
-
-  restoreScrollPositions(root);
+  renderTree();
+  saveGame(toSavedGame());
 }
 
 /*
@@ -2063,8 +2031,6 @@ function renderGovernmentRoles(view: ReadoutView): HTMLElement[] {
   ])];
 }
 
-// ---------- history ----------
-
 /*
  * A hand, one span per card, so each letter carries its own colour.
  *
@@ -2077,6 +2043,8 @@ function renderHand(fascistCount: number, size: number): HTMLElement[] {
     (_unused, index) => (index < fascistCount ? Policy.Fascist : Policy.Liberal)
   ).map((policy) => element('span', { className: getPolicyClassName(policy), text: policy }));
 }
+
+// ---------- history ----------
 
 /** The same, for a hand that arrived as text — a token matched inside a sentence. */
 function renderHandText(hand: string): HTMLElement[] {
@@ -3354,6 +3322,66 @@ function renderTrack(label: string, filled: number, length: number, modifier: st
   ]);
 }
 
+function renderTree(): void {
+  const root = ensureNonNullable(appRoot);
+
+  if (state.phase === 'setup') {
+    captureScrollPositions(root);
+
+    clear(root);
+    root.append(renderSetup());
+    restoreScrollPositions(root);
+
+    return;
+  }
+
+  const committed: Game = { players: state.players, rounds: state.rounds };
+  const committedAnalysis = analyseGame(committed);
+
+  /*
+   * The Presidency is derived, never picked: it rotates clockwise, and a Special Election redirects
+   * it. Leaving it selectable only invited it to drift out of step with the rotation.
+   */
+  state.draft.presidentId = ensureNonNullable(committedAnalysis.nextPresidentId);
+
+  const view = getReadoutView(committedAnalysis);
+
+  /*
+   * Shown while the vote is still open — where the odds inform it, behind the table's agreement —
+   * and once a government has formed, where the claims are scored. A rejected government never
+   * reaches the deck and a decided game draws no more cards, so neither shows anything. Reviewing a
+   * recorded round always shows it.
+   */
+  const isReviewing = state.selectedRoundIndex !== undefined;
+  const outcome = getDraftOutcome();
+  const isRoundOnScreen = isReviewing
+    || (!committedAnalysis.victory && (outcome === 'elected' || outcome === 'pending'));
+  const showReadout = state.isAnalysisVisible && isRoundOnScreen;
+
+  captureScrollPositions(root);
+
+  clear(root);
+  root.append(
+    renderBoard(committedAnalysis),
+    ...renderPlayersBar(committedAnalysis),
+    /*
+     * Reads the round being entered, not just the filed ones. The contradiction is complete the
+     * moment the last man answers, and waiting for the legislation to be typed in would report it
+     * after the table has already moved on to a session that cannot happen.
+     */
+    ...renderImpossibleHitler(analyseGame({ players: state.players, rounds: [...state.rounds, getDraftRound()] })),
+    ...renderVictory(committedAnalysis),
+    element('div', { className: 'main' }, [
+      ...(committedAnalysis.victory ? [] : [renderEntry(committedAnalysis)]),
+      ...(isRoundOnScreen ? renderFindings(view) : []),
+      ...(showReadout ? [renderReadout(view)] : [])
+    ]),
+    ...(state.isHistoryOpen ? [renderHistory(committedAnalysis)] : [])
+  );
+
+  restoreScrollPositions(root);
+}
+
 function renderUnusualPlays(plays: readonly UnusualPlay[]): HTMLElement[] {
   return plays.map((play) =>
     element('p', { className: 'weird' }, [
@@ -3474,6 +3502,32 @@ function restoreScrollPositions(root: HTMLElement): void {
   }
 }
 
+/**
+ * The live state for a saved game. What was on screen — an overlay, a dossier, a round under review,
+ * an armed "New game" — is not saved, so it starts closed.
+ */
+function restoreState(saved: SavedGame): AppState {
+  const { peek, refusals, ...draft } = saved.draft;
+
+  return {
+    draft: {
+      ...draft,
+      peek: [...peek],
+      refusals: new Set(REFUSABLE_QUESTIONS.filter((refusable) => refusals.includes(refusable))),
+      votes: { ...draft.votes }
+    },
+    inspectedPlayerId: undefined,
+    isAnalysisVisible: saved.isAnalysisVisible,
+    isHistoryOpen: false,
+    isNewGameArmed: false,
+    phase: saved.phase,
+    players: [...saved.players],
+    renamingPlayerId: undefined,
+    rounds: [...saved.rounds],
+    selectedRoundIndex: undefined
+  };
+}
+
 /*
  * In-game buttons always carry the seat, never the name.
  *
@@ -3489,6 +3543,8 @@ function seatLabelOf(playerId: string): string {
   return seatLabel(state.players.findIndex((player) => player.id === playerId));
 }
 
+// ---------- shared helpers ----------
+
 function setPlayerCount(count: number): void {
   // Keep the names already typed; only add or drop seats at the end.
   const existing = state.players.slice(0, count);
@@ -3502,7 +3558,29 @@ function setPlayerCount(count: number): void {
   state.renamingPlayerId = undefined;
 }
 
-// ---------- shared helpers ----------
+/**
+ * The first render, which is also the test of a restored game.
+ *
+ * The stored shape is checked on the way in, but only so far: whether a game makes sense is the
+ * engine's to say, and it says so by throwing. A restored game that cannot be shown is a game from a
+ * build that read it differently, so it is dropped and the app starts afresh rather than leaving the
+ * table a blank screen. A fresh state that fails to render is a bug, and is not hidden.
+ */
+function startApp(isRestored: boolean): void {
+  if (!isRestored) {
+    render();
+
+    return;
+  }
+
+  try {
+    render();
+  } catch {
+    clearSavedGame();
+    Object.assign(state, createInitialState());
+    render();
+  }
+}
 
 /** Back to setup with the same people; only the game itself is discarded. */
 function startNewGame(): void {
@@ -3574,4 +3652,20 @@ function toggleAssumption(
   }
 
   return next;
+}
+
+function toSavedGame(): SavedGame {
+  const { peek, refusals, ...draft } = state.draft;
+
+  return {
+    draft: {
+      ...draft,
+      peek: peek.filter((card): card is Policy => card !== undefined),
+      refusals: [...refusals]
+    },
+    isAnalysisVisible: state.isAnalysisVisible,
+    phase: state.phase,
+    players: state.players,
+    rounds: state.rounds
+  };
 }

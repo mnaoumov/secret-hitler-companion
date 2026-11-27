@@ -25,6 +25,8 @@ let root: HTMLElement;
 
 afterEach(() => {
   vi.restoreAllMocks();
+  // The game is kept in browser storage across a reload, which here would mean across tests.
+  localStorage.clear();
 });
 
 function buttonText(button: HTMLButtonElement): string {
@@ -626,6 +628,103 @@ describe('a new game', () => {
     expect(root.querySelector('.setup')).not.toBeNull();
   });
 });
+
+describe('a reload', () => {
+  it('resumes the game where the table left it, mid-round', async () => {
+    await startGame();
+    toggleAnalysis();
+    fascistRound('P3');
+    save();
+    fascistRound('P4');
+    save();
+    playRound({ chancellor: 'P5', enact: 'Fascist' });
+    tap(inField('Chancellor claims received laws', 'Refused to answer'));
+    tap(inField('President claims received laws', 'FFF'));
+    tap(inField('Peek says', 'FLF'));
+    const before = missing();
+
+    await start();
+
+    expect(root.querySelector('.setup')).toBeNull();
+    expect(root.querySelectorAll('.pip--fascist')).toHaveLength(2);
+    expect(findButton('History 2').disabled).toBe(false);
+    expect(findButton('Analysis').getAttribute('aria-pressed')).toBe('true');
+    expect(inField('Chancellor', 'P5').getAttribute('aria-pressed')).toBe('true');
+    expect(inField('Chancellor claims received laws', 'Refused to answer').getAttribute('aria-pressed')).toBe('true');
+    expect(inField('Peek says', 'FLF').getAttribute('aria-pressed')).toBe('true');
+    expect(missing()).toBe(before);
+  });
+
+  it('comes back with the history closed', async () => {
+    await startGame();
+    fascistRound('P3');
+    save();
+    openHistory();
+
+    await start();
+
+    expect(root.querySelector('.overlay')).toBeNull();
+    expect(findButton('History 1').disabled).toBe(false);
+  });
+
+  it('keeps a discarded game discarded, and the seats as they were', async () => {
+    await startGame(6);
+    fascistRound('P3');
+    save();
+    tap(findButton('New game'));
+    tap(findButton('Discard this game'));
+
+    await start();
+
+    expect(root.querySelector('.setup')).not.toBeNull();
+    expect(root.querySelectorAll('.setup__seat')).toHaveLength(6);
+  });
+
+  it('drops a game saved by another build', async () => {
+    localStorage.setItem('secret-hitler-companion:game', JSON.stringify({ game: {}, version: 0 }));
+
+    await start();
+
+    expect(root.querySelector('.setup')).not.toBeNull();
+  });
+
+  it('drops a saved game that cannot be shown, and starts afresh', async () => {
+    localStorage.setItem(
+      'secret-hitler-companion:game',
+      JSON.stringify({
+        game: {
+          draft: { peek: [], presidentId: 'player-1', refusals: [], votes: {} },
+          isAnalysisVisible: false,
+          phase: 'playing',
+          players: [],
+          rounds: []
+        },
+        version: 1
+      })
+    );
+
+    await start();
+
+    expect(root.querySelector('.setup')).not.toBeNull();
+    expect(root.querySelectorAll('.setup__seat')).toHaveLength(5);
+  });
+
+  it('still plays when the browser refuses storage', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+
+    await startGame();
+    fascistRound('P3');
+    save();
+
+    expect(root.querySelectorAll('.pip--fascist')).toHaveLength(1);
+  });
+});
+
 /** Three Fascist laws in a five-seat game, the third granting the Policy Peek. Leaves the table in the zone. */
 async function startInTheZone(): Promise<void> {
   await startGame();
