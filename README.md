@@ -77,6 +77,18 @@ npm run format:check   # dprint
 npm run build:compile  # tsc
 ```
 
+## See also
+
+| Project | Features | How `Secret Hitler Companion` differs |
+| --- | --- | --- |
+| [`Claim Tracker & Odds Calculator For secrethitler.io`](https://github.com/rlnd89/SecretHitler) | Tracks player claims during an online game on secrethitler.io; live draw probabilities; a Jupyter notebook | Same goal, for the online game: this one follows a game played in person at one table; adds forced and impossible verdicts, and contradictions between two players' claims |
+| [`Secret Hitler Companion`](https://github.com/TimothyHadfield/secret-hitler-companion) | Seats the players; records governments, powers, term limits, veto and chaos; hypergeometric odds of each President's claimed hand; a per-round lie modifier; an estimate of each player's chance of being a Fascist; statistics and replays across games; undo, and the game kept across a reload; optional accounts, online play and night narration | Same goal: a companion for an in-person game; models no roles or behaviour, only the shuffle and what is logically forced; shows a choice-free and a coin-flip reading of each claim side by side; asks the President what he discarded; keeps no statistics across games and has no accounts |
+| [`Secret Hitler Game Tracker & Analytics`](https://github.com/ataekren/SecretHitlerTracker) | Records finished matches; an ELO leaderboard; per-player and duo statistics; checks each match's role setup against the rules | Different scope: tracks results across many matches; this one follows a single game round by round and analyses its claims |
+| [`secret-hitler-calculator`](https://github.com/Assafbs/secret-hitler-calculator) | The probability of each three-card draw for a deck composition you assume | Covers part of it: this one derives the deck's composition from the record of the game instead of taking it as an assumption, and scores claims against it |
+| [`SecretHitlerProbability`](https://github.com/randomnumb/SecretHitlerProbability) | An R Shiny app; the probability of each three-card hand given the cards on the board and in the discard pile | Covers part of it: this one keeps the government history, follows the reshuffle, and gives each claim a verdict |
+
+Last searched for similar projects on 2026-11-27.
+
 ## Filing an issue (for AI agents and humans)
 
 Open issues through the [issue forms](https://github.com/mnaoumov/secret-hitler-companion/issues/new/choose), not as blank issues.
