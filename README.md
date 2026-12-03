@@ -8,6 +8,24 @@ says about every claim players make about cards nobody else saw.
 
 It runs on one shared screen — cast to a television, or a tablet passed around the table.
 
+<!-- markdownlint-disable MD033 -->
+
+<a href="https://github.com/mnaoumov/secret-hitler-companion/blob/HEAD/images/screenshots/screenshot-desktop-1.png"><img src="images/screenshots/screenshot-desktop-1.png" alt="A saved round: the President and the Chancellor contradict each other, so one of them is lying" width="600"></a>
+
+<details>
+<summary>More screenshots</summary>
+
+<div>
+<a href="https://github.com/mnaoumov/secret-hitler-companion/blob/HEAD/images/screenshots/screenshot-desktop-2.png"><img src="images/screenshots/screenshot-desktop-2.png" alt="Recording a round: the vote, the enacted law and what each of the two claims" width="600"></a>
+<a href="https://github.com/mnaoumov/secret-hitler-companion/blob/HEAD/images/screenshots/screenshot-desktop-3.png"><img src="images/screenshots/screenshot-desktop-3.png" alt="The odds before the vote, with the Analysis switch on" width="600"></a>
+<a href="https://github.com/mnaoumov/secret-hitler-companion/blob/HEAD/images/screenshots/screenshot-desktop-4.png"><img src="images/screenshots/screenshot-desktop-4.png" alt="The history, with a conflict marked and the hands to assume for each President" width="600"></a>
+<a href="https://github.com/mnaoumov/secret-hitler-companion/blob/HEAD/images/screenshots/screenshot-mobile-1.png"><img src="images/screenshots/screenshot-mobile-1.png" alt="The same round on a phone" width="270"></a>
+</div>
+
+</details>
+
+<!-- markdownlint-enable MD033 -->
+
 ## What it does
 
 - **Tracks the draw pile for you.** The pile's size is always public; its composition is not, because
@@ -97,7 +115,15 @@ npm run build:compile  # tsc
 
 Last searched for similar projects on 2026-11-27.
 
-## Filing an issue (for AI agents and humans)
+## Support
+
+<!-- markdownlint-disable MD033 -->
+
+<a href="https://www.buymeacoffee.com/mnaoumov" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="60" width="217"></a>
+
+<!-- markdownlint-enable MD033 -->
+
+### Filing an issue (for AI agents and humans)
 
 Open issues through the [issue forms](https://github.com/mnaoumov/secret-hitler-companion/issues/new/choose), not as blank issues.
 

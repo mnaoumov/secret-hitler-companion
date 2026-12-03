@@ -270,6 +270,13 @@ follow the error's own advice on a run that predates the per-attempt name: re-ru
 (`gh api repos/<owner>/<repo>/actions/runs/<id>/artifacts`, then `DELETE .../actions/artifacts/<id>` for each)
 and then re-running. Leaving one is not enough.
 
+## README screenshots
+
+`images/screenshots/` holds pictures of the real app, never mock-ups. Retake them when a change alters what they
+show. Build `dist/`, serve it, write a made-up game (`SavedGame`) to `localStorage` under `STORAGE_KEY` and reload. A
+desktop picture is 1200 CSS pixels wide and shown at width 600. A phone picture is 450x800 CSS pixels at device scale 2
+and shown at width 270.
+
 ## Testing
 
 **Coverage is gated at 100%** of lines, functions, branches and statements. `npm run test:coverage`
