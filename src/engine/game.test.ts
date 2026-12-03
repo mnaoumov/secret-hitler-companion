@@ -659,7 +659,7 @@ describe('victory', () => {
   it('is undecided while both tracks are short', () => {
     const analysis = analyseGame(buildGame([{ enacted: Policy.Fascist, wasElected: true }]));
 
-    expect(analysis.victory).toBeUndefined();
+    expect(analysis.victory).toBeNull();
   });
 
   it('goes to the Fascists on the sixth Fascist law', () => {
@@ -705,7 +705,7 @@ describe('victory', () => {
       { enacted: Policy.Fascist, executionTargetId: 'echo', presidentId: 'alpha', wasElected: true, wasExecutedPlayerHitler: false }
     ]));
 
-    expect(analysis.victory).toBeUndefined();
+    expect(analysis.victory).toBeNull();
   });
 });
 
@@ -863,12 +863,12 @@ describe('an impossible Hitler', () => {
 
 describe('game edge cases', () => {
   it('finds no successor for a seat that is not at the table', () => {
-    expect(getSuccessorId({ afterPlayerId: 'nobody', deadPlayerIds: [], players: PLAYERS })).toBeUndefined();
+    expect(getSuccessorId({ afterPlayerId: 'nobody', deadPlayerIds: [], players: PLAYERS })).toBeNull();
   });
 
   it('finds no successor when everyone is dead', () => {
     expect(getSuccessorId({ afterPlayerId: 'alpha', deadPlayerIds: PLAYERS.map((player) => player.id), players: PLAYERS }))
-      .toBeUndefined();
+      .toBeNull();
   });
 
   it('names no next President once everyone is dead', () => {
@@ -878,7 +878,7 @@ describe('game edge cases', () => {
       wasElected: false
     }))));
 
-    expect(analysis.nextPresidentId).toBeUndefined();
+    expect(analysis.nextPresidentId).toBeNull();
   });
 
   it('does not test a peek against a following round that formed no government', () => {

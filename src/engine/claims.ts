@@ -145,14 +145,14 @@ export function findLies(params: FindLiesParams): LieFinding[] {
    * he says he handed over either could have produced the enacted policy or could not. That is a
    * sharper test than the hand alone, which only ever fails for FFF and LLL.
    */
-  if (enacted !== undefined && claimedPass !== undefined && !canEnactFromClaimedPass(claimedPass, enacted)) {
+  if (enacted !== undefined && claimedPass !== null && !canEnactFromClaimedPass(claimedPass, enacted)) {
     lies.push({
       actor: 'president',
       description: `passing ${formatHand(claimedPass, PASS_SIZE)} he could not have produced the ${describePolicy(enacted)} law that is on the table`
     });
   } else if (
     enacted !== undefined
-    && claimedPass === undefined
+    && claimedPass === null
     && presidentFascistCount !== undefined
     && !canEnactFromClaimedDraw(presidentFascistCount, enacted)
   ) {
@@ -170,13 +170,13 @@ export function findLies(params: FindLiesParams): LieFinding[] {
    * Neither account fails against the board on its own, so all that is left is that the two of them
    * disagree about the pair that changed hands. One of them is lying and nothing here says which.
    */
-  if (claimedPass !== undefined && chancellorFascistCount !== undefined && claimedPass !== chancellorFascistCount) {
+  if (claimedPass !== null && chancellorFascistCount !== undefined && claimedPass !== chancellorFascistCount) {
     lies.push({
       actor: 'unknown',
       description: `he says he passed ${formatHand(claimedPass, PASS_SIZE)}, the Chancellor says he was handed ${formatHand(chancellorFascistCount, PASS_SIZE)}`
     });
   } else if (
-    claimedPass === undefined
+    claimedPass === null
     && presidentFascistCount !== undefined
     && chancellorFascistCount !== undefined
     && !areClaimsConsistent(presidentFascistCount, chancellorFascistCount)
@@ -228,19 +228,19 @@ export function findUnusualPlays(params: FindUnusualPlaysParams): UnusualPlay[] 
  * his own claimed pair minus the policy on the table names the card he threw away. Asking would add
  * a tap whose only possible answers are the one already implied and a self-contradiction.
  *
- * `undefined` when the pair or the policy is missing, and when his claim could not have produced
+ * `null` when the pair or the policy is missing, and when his claim could not have produced
  * that policy at all — a refuted claim implies nothing, and `findLies` reports it as a lie instead.
  */
 export function getChancellorDiscard(
   chancellorFascistCount: number | undefined,
   enacted: Policy | undefined
-): Policy | undefined {
+): null | Policy {
   if (
     chancellorFascistCount === undefined
     || enacted === undefined
     || !canEnactFromClaimedPass(chancellorFascistCount, enacted)
   ) {
-    return undefined;
+    return null;
   }
 
   const keptFascistCount = chancellorFascistCount - (enacted === Policy.Fascist ? 1 : 0);
@@ -259,9 +259,9 @@ export function getChancellorDiscard(
 export function getClaimedPassFascistCount(
   presidentFascistCount: number | undefined,
   presidentDiscard: Policy | undefined
-): number | undefined {
+): null | number {
   if (presidentFascistCount === undefined || presidentDiscard === undefined) {
-    return undefined;
+    return null;
   }
 
   return presidentDiscard === Policy.Fascist ? presidentFascistCount - 1 : presidentFascistCount;

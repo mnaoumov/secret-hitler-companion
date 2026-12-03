@@ -56,7 +56,7 @@ describe('saveGame and loadSavedGame', () => {
   });
 
   it('finds nothing when nothing was saved', () => {
-    expect(loadSavedGame()).toBeUndefined();
+    expect(loadSavedGame()).toBeNull();
   });
 
   it('finds nothing when storage cannot be read', () => {
@@ -65,7 +65,7 @@ describe('saveGame and loadSavedGame', () => {
       throw new Error('blocked');
     });
 
-    expect(loadSavedGame()).toBeUndefined();
+    expect(loadSavedGame()).toBeNull();
   });
 
   it('does not throw when storage cannot be written', () => {
@@ -105,7 +105,7 @@ describe('an unusable saved game', () => {
   ])('is ignored and removed: %s', (_label, value) => {
     store(value);
 
-    expect(loadSavedGame()).toBeUndefined();
+    expect(loadSavedGame()).toBeNull();
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
@@ -121,7 +121,7 @@ describe('clearSavedGame', () => {
     saveGame(GAME);
     clearSavedGame();
 
-    expect(loadSavedGame()).toBeUndefined();
+    expect(loadSavedGame()).toBeNull();
   });
 
   it('does not throw when storage cannot be reached', () => {

@@ -24,8 +24,8 @@ describe('the Chancellor\'s discard', () => {
   });
 
   it('says nothing while either half is missing', () => {
-    expect(getChancellorDiscard(undefined, Policy.Fascist)).toBeUndefined();
-    expect(getChancellorDiscard(2, undefined)).toBeUndefined();
+    expect(getChancellorDiscard(undefined, Policy.Fascist)).toBeNull();
+    expect(getChancellorDiscard(2, undefined)).toBeNull();
   });
 
   /*
@@ -33,8 +33,8 @@ describe('the Chancellor\'s discard', () => {
    * as bookkeeping; `findLies` names the liar instead.
    */
   it('says nothing when his claim could not have produced the policy', () => {
-    expect(getChancellorDiscard(0, Policy.Fascist)).toBeUndefined();
-    expect(getChancellorDiscard(2, Policy.Liberal)).toBeUndefined();
+    expect(getChancellorDiscard(0, Policy.Fascist)).toBeNull();
+    expect(getChancellorDiscard(2, Policy.Liberal)).toBeNull();
   });
 });
 
