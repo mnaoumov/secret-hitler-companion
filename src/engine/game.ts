@@ -75,10 +75,10 @@ export interface GameAnalysis {
   /**
    * Who holds the Presidency next, taking the players as seated in a circle.
    *
-   * `undefined` only for the very first government, whose President is drawn at random and so cannot
+   * `null` only for the very first government, whose President is drawn at random and so cannot
    * be derived from anything.
    */
-  readonly nextPresidentId: string | undefined;
+  readonly nextPresidentId: null | string;
 
   readonly rounds: readonly RoundAnalysis[];
 
@@ -89,7 +89,7 @@ export interface GameAnalysis {
   readonly termLimitedPlayerIds: readonly string[];
 
   /** Set once the game is decided. Nothing further should be recordable after this. */
-  readonly victory: undefined | Victory;
+  readonly victory: null | Victory;
 }
 
 export interface GetSuccessorIdParams {
@@ -396,23 +396,23 @@ export function analyseGame(game: Game): GameAnalysis {
  * This is "whose turn is it" — and because an appointee never becomes the anchor, it is also who
  * takes the seat *after* an appointee. Both are what a power play is measured against.
  */
-export function getRotationSuccessorId(game: Game, deadPlayerIds: readonly string[]): string | undefined {
+export function getRotationSuccessorId(game: Game, deadPlayerIds: readonly string[]): null | string {
   const anchorId = getRotationAnchorId(game);
 
-  if (anchorId === undefined) {
-    return undefined;
+  if (anchorId === null) {
+    return null;
   }
 
   return getSuccessorId({ afterPlayerId: anchorId, deadPlayerIds, players: game.players });
 }
 
 /** The next living seat clockwise. Exported so the interface can look one seat ahead too. */
-export function getSuccessorId(params: GetSuccessorIdParams): string | undefined {
+export function getSuccessorId(params: GetSuccessorIdParams): null | string {
   const { afterPlayerId, deadPlayerIds, players } = params;
   const index = players.findIndex((player) => player.id === afterPlayerId);
 
   if (index === -1) {
-    return undefined;
+    return null;
   }
 
   for (let step = 1; step <= players.length; step++) {
@@ -423,7 +423,7 @@ export function getSuccessorId(params: GetSuccessorIdParams): string | undefined
     }
   }
 
-  return undefined;
+  return null;
 }
 
 function buildConstraints(round: Round): Pick<Parameters<typeof analyseSession>[0], 'allowedDrawFascistCounts' | 'allowedPassFascistCounts'> {
@@ -493,29 +493,29 @@ function doesPeekContradictNextDraw(rounds: readonly Round[], index: number): bo
  * Election". So the rotation is anchored on the last President who arrived by rotation, and an
  * appointee never becomes that anchor.
  */
-function getNextPresidentId(game: Game, deadPlayerIds: readonly string[]): string | undefined {
-  const living = game.players.filter((player) => !deadPlayerIds.includes(player.id));
+function getNextPresidentId(game: Game, deadPlayerIds: readonly string[]): null | string {
+  const firstLiving = game.players.find((player) => !deadPlayerIds.includes(player.id));
 
-  if (living.length === 0) {
-    return undefined;
+  if (!firstLiving) {
+    return null;
   }
 
   const lastRound = game.rounds.at(-1);
 
   // The rulebook picks the first President at random; the app just starts at the first seat.
   if (!lastRound) {
-    return living[0]?.id;
+    return firstLiving.id;
   }
 
   if (lastRound.specialElectionTargetId !== undefined) {
     return lastRound.specialElectionTargetId;
   }
 
-  return getRotationSuccessorId(game, deadPlayerIds) ?? living[0]?.id;
+  return getRotationSuccessorId(game, deadPlayerIds) ?? firstLiving.id;
 }
 
 /** The most recent President who took the seat by rotation rather than by appointment. */
-function getRotationAnchorId(game: Game): string | undefined {
+function getRotationAnchorId(game: Game): null | string {
   for (let index = game.rounds.length - 1; index >= 0; index--) {
     const presidentId = game.rounds[index]?.presidentId;
 
@@ -530,14 +530,14 @@ function getRotationAnchorId(game: Game): string | undefined {
     }
   }
 
-  return undefined;
+  return null;
 }
 
 /*
  * Checked in the order the game itself resolves them: the two Hitler conditions end play the instant
  * they happen, before any policy could be enacted on top of them.
  */
-function getVictory(params: GetVictoryParams): undefined | Victory {
+function getVictory(params: GetVictoryParams): null | Victory {
   if (params.isFascistVictoryByHitler) {
     return {
       reason: `by electing Hitler as Chancellor after ${String(HITLER_ZONE_THRESHOLD)} Fascist laws enacted`,
@@ -557,7 +557,7 @@ function getVictory(params: GetVictoryParams): undefined | Victory {
     return { reason: `by enacting ${String(LIBERAL_TRACK_LENGTH)} Liberal laws`, team: 'liberal' };
   }
 
-  return undefined;
+  return null;
 }
 
 function runFilter(game: Game, discardModel: DiscardModel): FilterStep[] {

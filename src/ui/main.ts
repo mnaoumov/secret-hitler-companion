@@ -282,7 +282,7 @@ const state: AppState = savedGame ? restoreState(savedGame) : createInitialState
 const appRoot = document.querySelector<HTMLElement>('#app');
 
 if (appRoot) {
-  startApp(savedGame !== undefined);
+  startApp(savedGame !== null);
 }
 
 /*
@@ -315,7 +315,7 @@ function closeHistory(): void {
 function commitRound(): void {
   state.rounds.push({
     ...getDraftRound(),
-    assumedDrawFascistCounts: getDefaultAssumption()
+    assumedDrawFascistCounts: getDefaultAssumption() ?? undefined
   });
   state.draft = createDraft(ensureNonNullable(analyseGame({ players: state.players, rounds: state.rounds }).nextPresidentId));
 }
@@ -471,7 +471,7 @@ function describeImpossiblePass(chancellorClaim: number, enacted: Policy, presid
  * The discard follows the hand — a President who would not name what he drew is not then asked what
  * he threw away, and one whose claim leaves him no choice has had it filled in already.
  */
-function describeMissingClaims(): string | undefined {
+function describeMissingClaims(): null | string {
   if (!isAnswered('chancellorClaim', state.draft.chancellorClaim)) {
     return 'What does the Chancellor say?';
   }
@@ -481,15 +481,15 @@ function describeMissingClaims(): string | undefined {
   }
 
   if (state.draft.presidentClaim === undefined) {
-    return undefined;
+    return null;
   }
 
   return isAnswered('presidentDiscard', state.draft.presidentDiscard)
-    ? undefined
+    ? null
     : 'What does the President say he discarded?';
 }
 
-function describeMissingFields(analysis: GameAnalysis): string | undefined {
+function describeMissingFields(analysis: GameAnalysis): null | string {
   if (state.draft.chancellorId === undefined) {
     return 'Pick the Chancellor';
   }
@@ -512,7 +512,7 @@ function describeMissingFields(analysis: GameAnalysis): string | undefined {
 
     // Nothing else is asked once he has been named: the game is over at that word.
     if (isHitlerElected()) {
-      return undefined;
+      return null;
     }
 
     if (state.draft.isVetoed === true) {
@@ -534,12 +534,12 @@ function describeMissingFields(analysis: GameAnalysis): string | undefined {
     return 'Which law came off the top?';
   }
 
-  return undefined;
+  return null;
 }
 
-function describeMissingPower(analysis: GameAnalysis): string | undefined {
+function describeMissingPower(analysis: GameAnalysis): null | string {
   if (state.draft.enacted !== Policy.Fascist) {
-    return undefined;
+    return null;
   }
 
   switch (getPowerForFascistPolicy(state.players.length, analysis.enactedFascistCount + 1)) {
@@ -548,27 +548,27 @@ function describeMissingPower(analysis: GameAnalysis): string | undefined {
         return 'Who was executed?';
       }
 
-      if (getImpliedExecutionReveal() !== undefined) {
-        return undefined;
+      if (getImpliedExecutionReveal() !== null) {
+        return null;
       }
 
-      return state.draft.wasExecutedPlayerHitler === undefined ? 'Was he Hitler?' : undefined;
+      return state.draft.wasExecutedPlayerHitler === undefined ? 'Was he Hitler?' : null;
     case 'investigateLoyalty':
       if (state.draft.investigationTargetId === undefined) {
         return 'Who was investigated?';
       }
 
       return isAnswered('investigationReport', state.draft.investigationReported)
-        ? undefined
+        ? null
         : 'What does the President say the investigation showed?';
     case 'policyPeek':
       return isAnswered('peek', state.draft.peek.length === DRAW_SIZE ? state.draft.peek : undefined)
-        ? undefined
+        ? null
         : 'What does the President say he saw?';
     case 'specialElection':
-      return state.draft.specialElectionTargetId === undefined ? 'Who is the next President?' : undefined;
+      return state.draft.specialElectionTargetId === undefined ? 'Who is the next President?' : null;
     default:
-      return undefined;
+      return null;
   }
 }
 
@@ -661,12 +661,12 @@ function getDeadPlayerIds(): ReadonlySet<string> {
  * that could not have produced the enacted policy makes every later round impossible, so a claim
  * the table has already disproved is recorded and then assumed nothing about.
  */
-function getDefaultAssumption(): readonly number[] | undefined {
+function getDefaultAssumption(): null | readonly number[] {
   const claim = state.draft.presidentClaim;
   const enacted = state.draft.enacted;
 
   if (claim === undefined || enacted === undefined || !canEnactFromClaimedDraw(claim, enacted)) {
-    return undefined;
+    return null;
   }
 
   return [claim];
@@ -775,21 +775,21 @@ function getDraftRound(): Round {
  * When the board rules out *everything* his hand allows, his account is already refuted; the hand
  * constraint alone is used so that the contradiction is stated rather than hidden behind a blank.
  */
-function getImpliedDiscard(claim: number | undefined, enacted: Policy | undefined): Policy | undefined {
+function getImpliedDiscard(claim: number | undefined, enacted: Policy | undefined): null | Policy {
   if (claim === undefined) {
-    return undefined;
+    return null;
   }
 
   const holdable = [Policy.Fascist, Policy.Liberal].filter((policy) => isDiscardPossible(claim, policy));
   const consistent = holdable.filter((policy) => {
     const passed = getClaimedPassFascistCount(claim, policy);
 
-    return enacted === undefined || passed === undefined || canEnactFromClaimedPass(passed, enacted);
+    return enacted === undefined || passed === null || canEnactFromClaimedPass(passed, enacted);
   });
 
   const options = consistent.length > 0 ? consistent : holdable;
 
-  return options.length === 1 ? options[0] : undefined;
+  return options.length === 1 ? ensureNonNullable(options[0]) : null;
 }
 
 /**
@@ -798,11 +798,11 @@ function getImpliedDiscard(claim: number | undefined, enacted: Policy | undefine
  * Only ever `false`: being shot proves nothing by itself, but a man cleared in the zone cannot
  * become Hitler by being executed afterwards.
  */
-function getImpliedExecutionReveal(): boolean | undefined {
+function getImpliedExecutionReveal(): boolean | null {
   const targetId = state.draft.executionTargetId;
 
   if (targetId === undefined || !getConfirmedNotHitlerIds().has(targetId)) {
-    return undefined;
+    return null;
   }
 
   return false;
@@ -1111,12 +1111,12 @@ function getRoundRefusals(round: Round, analysis: GameAnalysis): Set<Refusable> 
   return refusals;
 }
 
-function getSeatLetter(round: Round, playerId: string): string | undefined {
+function getSeatLetter(round: Round, playerId: string): null | string {
   if (round.presidentId === playerId) {
     return 'P';
   }
 
-  return round.chancellorId === playerId ? 'C' : undefined;
+  return round.chancellorId === playerId ? 'C' : null;
 }
 
 function getTokenClassName(word: string): string {
@@ -1314,7 +1314,7 @@ function renderAssumption(index: number, round: Round): HTMLElement {
       onClick: () => {
         state.rounds[index] = {
           ...round,
-          assumedDrawFascistCounts: toggleAssumption(round.assumedDrawFascistCounts, fascistCount, selectable)
+          assumedDrawFascistCounts: toggleAssumption(round.assumedDrawFascistCounts, fascistCount, selectable) ?? undefined
         };
         render();
       },
@@ -1439,7 +1439,7 @@ function renderChancellorDiscard(): HTMLElement[] {
 
   const discarded = getChancellorDiscard(state.draft.chancellorClaim, state.draft.enacted);
 
-  if (discarded === undefined) {
+  if (discarded === null) {
     return [];
   }
 
@@ -1514,7 +1514,7 @@ function renderClaimFields(): HTMLElement[] {
  */
 function renderClaims(round: Round): HTMLElement[] {
   const passed = getClaimedPassFascistCount(round.presidentClaim, round.presidentDiscard);
-  const chancellorDiscard = round.isVetoed === true ? undefined : getChancellorDiscard(round.chancellorClaim, round.enacted);
+  const chancellorDiscard = round.isVetoed === true ? null : getChancellorDiscard(round.chancellorClaim, round.enacted);
 
   /*
    * Each account is tagged with its seat.
@@ -1535,7 +1535,7 @@ function renderClaims(round: Round): HTMLElement[] {
     ...(round.presidentDiscard === undefined
       ? []
       : [element('span', { className: 'claim__aside', text: `\u2212${round.presidentDiscard}` })]),
-    ...(passed === undefined
+    ...(passed === null
       ? []
       : [
         element('span', { className: 'claim__aside', text: '=' }),
@@ -1549,7 +1549,7 @@ function renderClaims(round: Round): HTMLElement[] {
         ? [element('span', { className: 'claim__unknown', text: '?'.repeat(PASS_SIZE) })]
         : renderHand(round.chancellorClaim, PASS_SIZE)
     ),
-    ...(chancellorDiscard === undefined
+    ...(chancellorDiscard === null
       ? []
       : [element('span', { className: 'claim__aside', text: `\u2212${chancellorDiscard}` })])
   ];
@@ -1574,7 +1574,7 @@ function renderCommitField(analysis: GameAnalysis): HTMLElement {
     element('span', { className: 'field__label', text: 'Round' }),
     element('button', {
       className: 'pin',
-      disabled: missing !== undefined,
+      disabled: missing !== null,
       onClick: () => {
         commitRound();
         render();
@@ -1582,7 +1582,7 @@ function renderCommitField(analysis: GameAnalysis): HTMLElement {
       text: 'save round'
     }),
     element('span', {
-      className: missing === undefined ? 'entry__ready' : 'entry__missing'
+      className: missing === null ? 'entry__ready' : 'entry__missing'
     }, renderPhrase(missing ?? 'ready'))
   ]);
 }
@@ -1670,7 +1670,7 @@ function renderDossier(playerId: string, analysis: GameAnalysis): HTMLElement {
    */
   const governments = state.rounds
     .map((round, roundIndex) => renderGovernmentLine(round, roundIndex, playerId))
-    .filter((entry): entry is HTMLElement => entry !== undefined);
+    .filter((entry): entry is HTMLElement => entry !== null);
 
   if (governments.length === 0) {
     lines.push(element('div', { text: 'No governments yet' }));
@@ -1885,7 +1885,7 @@ function renderExecution(deadIds: ReadonlySet<string>, isLocked: boolean): HTMLE
    * vanished would read as a bug, and the reason is the interesting part: this is a man the table
    * already cleared.
    */
-  if (getImpliedExecutionReveal() !== undefined) {
+  if (getImpliedExecutionReveal() !== null) {
     const targetId = state.draft.executionTargetId;
 
     return [
@@ -1990,11 +1990,11 @@ function renderForcedEnactmentField(): HTMLElement {
  * The compact `#3 P→F` fitted the history strip, where every row has the same shape and the reader
  * is scanning; a dossier is read one line at a time and can afford the words.
  */
-function renderGovernmentLine(round: Round, roundIndex: number, playerId: string): HTMLElement | undefined {
+function renderGovernmentLine(round: Round, roundIndex: number, playerId: string): HTMLElement | null {
   const seat = getSeatLetter(round, playerId);
 
-  if (seat === undefined || !round.wasElected) {
-    return undefined;
+  if (seat === null || !round.wasElected) {
+    return null;
   }
 
   const isPresident = seat === 'P';
@@ -2868,7 +2868,7 @@ function renderPolicyField(analysis: GameAnalysis): HTMLElement {
       className: policy === Policy.Fascist ? 'is-fascist' : 'is-liberal',
       disabled: isLocked,
       onClick: () => {
-        const wasImplied = getImpliedDiscard(state.draft.presidentClaim, state.draft.enacted) !== undefined;
+        const wasImplied = getImpliedDiscard(state.draft.presidentClaim, state.draft.enacted) !== null;
 
         state.draft.enacted = state.draft.enacted === policy ? undefined : policy;
         state.draft.isVetoed = undefined;
@@ -2892,7 +2892,7 @@ function renderPolicyField(analysis: GameAnalysis): HTMLElement {
     buttons.push(element('button', {
       disabled: isLocked,
       onClick: () => {
-        const wasImplied = getImpliedDiscard(state.draft.presidentClaim, state.draft.enacted) !== undefined;
+        const wasImplied = getImpliedDiscard(state.draft.presidentClaim, state.draft.enacted) !== null;
 
         state.draft.isVetoed = state.draft.isVetoed === true ? undefined : true;
 
@@ -2943,7 +2943,7 @@ function renderPower(analysis: GameAnalysis): HTMLElement[] {
   const deadIds = new Set(analysis.deadPlayerIds);
 
   // The power is used after the session, so it waits for both seats to have answered for it.
-  const isLocked = describeMissingClaims() !== undefined;
+  const isLocked = describeMissingClaims() !== null;
 
   switch (power) {
     case 'execution':
@@ -3016,7 +3016,7 @@ function renderPresidentClaimField(): HTMLElement {
       className: 'hand',
       disabled: isLocked,
       onClick: () => {
-        const wasImplied = getImpliedDiscard(state.draft.presidentClaim, state.draft.enacted) !== undefined;
+        const wasImplied = getImpliedDiscard(state.draft.presidentClaim, state.draft.enacted) !== null;
 
         state.draft.presidentClaim = state.draft.presidentClaim === fascistCount ? undefined : fascistCount;
         state.draft.refusals.delete('presidentClaim');
@@ -3090,7 +3090,7 @@ function renderPresidentDiscardField(): HTMLElement {
   });
 
   const passed = getClaimedPassFascistCount(claim, state.draft.presidentDiscard);
-  const isImplied = getImpliedDiscard(claim, state.draft.enacted) !== undefined;
+  const isImplied = getImpliedDiscard(claim, state.draft.enacted) !== null;
 
   return element('div', { className: 'field field--optional' }, [
     element('span', { className: 'field__label is-president', text: 'President claims discarded law' }),
@@ -3103,7 +3103,7 @@ function renderPresidentDiscardField(): HTMLElement {
       isImplied,
       isLocked
     ),
-    ...(passed === undefined
+    ...(passed === null
       ? []
       : [element('span', { className: 'deck__note' }, [
         element('span', { text: 'so he says he passed ' }),
@@ -3710,7 +3710,7 @@ function syncImpliedDiscard(wasImplied: boolean): void {
   const claim = state.draft.presidentClaim;
   const implied = getImpliedDiscard(claim, state.draft.enacted);
 
-  if (implied !== undefined) {
+  if (implied !== null) {
     state.draft.presidentDiscard = implied;
     state.draft.refusals.delete('presidentDiscard');
 
@@ -3734,14 +3734,14 @@ function toggleAssumption(
   assumed: readonly number[] | undefined,
   fascistCount: number,
   selectable: readonly number[]
-): readonly number[] | undefined {
+): null | readonly number[] {
   const current = assumed ?? selectable;
   const next = current.includes(fascistCount)
     ? current.filter((count) => count !== fascistCount)
     : [...current, fascistCount];
 
   if (next.length === 0 || next.length === selectable.length) {
-    return undefined;
+    return null;
   }
 
   return next;

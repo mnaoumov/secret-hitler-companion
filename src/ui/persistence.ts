@@ -75,22 +75,22 @@ export function clearSavedGame(): void {
 }
 
 /**
- * The saved game, or `undefined` when there is none worth restoring.
+ * The saved game, or `null` when there is none worth restoring.
  *
  * Anything unreadable — no storage, no entry, broken JSON, another build's version, a shape that is
  * not a game — counts as none, and a stored entry that is unusable is removed so it is not met again.
  */
-export function loadSavedGame(): SavedGame | undefined {
+export function loadSavedGame(): null | SavedGame {
   let text: null | string;
 
   try {
     text = localStorage.getItem(STORAGE_KEY);
   } catch {
-    return undefined;
+    return null;
   }
 
   if (text === null) {
-    return undefined;
+    return null;
   }
 
   const game = parseSavedGame(text);
@@ -161,20 +161,20 @@ function isString(value: unknown): value is string {
   return typeof value === 'string';
 }
 
-function parseSavedGame(text: string): SavedGame | undefined {
+function parseSavedGame(text: string): null | SavedGame {
   let envelope: unknown;
 
   try {
     envelope = JSON.parse(text);
   } catch {
-    return undefined;
+    return null;
   }
 
   if (!isRecord(envelope)) {
-    return undefined;
+    return null;
   }
 
   const { game, version } = envelope as Partial<Envelope>;
 
-  return version === STORAGE_VERSION && isSavedGame(game) ? game : undefined;
+  return version === STORAGE_VERSION && isSavedGame(game) ? game : null;
 }
