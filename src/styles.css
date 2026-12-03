@@ -480,6 +480,8 @@ body {
 /* ---------- entry controls ---------- */
 
 .field {
+  --field-inset: 0em;
+
   align-items: center;
   display: flex;
   flex-wrap: wrap;
@@ -499,11 +501,20 @@ body {
  * Wide enough for "Chancellor claims received" on one line. That did not fit while the form was one
  * of two columns, which is why those labels briefly sat on a line of their own; the form has the
  * full width now, so the buttons belong beside their label rather than under it.
+ *
+ * The column belongs to the whole row, not to its first line: the row is indented by the column and
+ * the label is pulled back into that space. Otherwise a wrapped control starts under the label
+ * instead of under the buttons. The 0.85 turns the label's own em into the row's.
  */
+.field:has(> .field__label) {
+  padding-left: calc(var(--field-inset) + 13.5em * 0.85 + 0.4em);
+}
+
 .field__label {
   color: var(--muted);
   flex: 0 0 13.5em;
   font-size: 0.85em;
+  margin-left: calc(-13.5em - 0.4em / 0.85);
 }
 
 
@@ -1053,8 +1064,10 @@ button.is-claimed[aria-pressed='true'] {
 
 /* Powers and the Hitler check sit apart from the plain per-round fields. */
 .field--power {
+  --field-inset: 0.5em;
+
   border-left: 3px solid var(--accent);
-  padding-left: 0.5em;
+  padding-left: var(--field-inset);
 }
 
 .pin {
@@ -1123,8 +1136,13 @@ button.is-claimed[aria-pressed='true'] {
    * lines, and a ten-seat row cost three or four. On its own line the label costs one line and
    * gives back two, and every row's buttons still start at the same x — the left edge.
    */
+  .field:has(> .field__label) {
+    padding-left: var(--field-inset);
+  }
+
   .field__label {
     flex-basis: 100%;
+    margin-left: 0;
   }
 
   /*
