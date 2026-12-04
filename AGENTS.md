@@ -220,7 +220,7 @@ from three metres *and* tappable at arm's length:
 ## Rules verification
 
 Everything in `rules.ts` is checked against the official rulebook PDF and the printed Fascist Track
-boards (both in `F:\Obsidian\!Unsorted\!!files\Secret Hitler\`). Points that are easy to get wrong:
+boards (both in `F:\@estate\vault\!Unsorted\!!files\Secret Hitler\`). Points that are easy to get wrong:
 
 - An election needs **more than 50%** — a tie fails. The placards say "at least 50%"; the rulebook
   and the tie rule are authoritative.
