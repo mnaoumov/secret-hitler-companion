@@ -20,20 +20,21 @@ table-legal by construction.
 
 ## Commands
 
-| Task              | Command                 |
-| ----------------- | ----------------------- |
-| Run it locally    | `npm run dev`           |
-| Build the site    | `npm run build`         |
-| TypeScript check  | `npm run build:compile` |
-| Lint              | `npm run lint`          |
-| Lint (fix)        | `npm run lint:fix`      |
-| Format            | `npm run format`        |
-| Format (check)    | `npm run format:check`  |
-| Spellcheck        | `npm run spellcheck`    |
-| Markdown lint     | `npm run lint:md`       |
-| Test              | `npm run test`          |
-| Test (coverage)   | `npm run test:coverage` |
-| Commit (wizard)   | `npm run commit`        |
+| Task              | Command                      |
+| ----------------- | ---------------------------- |
+| Run it locally    | `npm run dev`                |
+| Build the site    | `npm run build`              |
+| TypeScript check  | `npm run build:compile`      |
+| Lint              | `npm run lint`               |
+| Lint (fix)        | `npm run lint:fix`           |
+| Format            | `npm run format`             |
+| Format (check)    | `npm run format:check`       |
+| Spellcheck        | `npm run spellcheck`         |
+| Dependency check  | `npm run check:dependencies` |
+| Markdown lint     | `npm run lint:md`            |
+| Test              | `npm run test`               |
+| Test (coverage)   | `npm run test:coverage`      |
+| Commit (wizard)   | `npm run commit`             |
 
 `npm run dev` builds, watches and serves on <http://127.0.0.1:4173/>. `npm run build` writes a
 minified static `dist/` that any static server can host.
@@ -164,6 +165,12 @@ the table could do itself and the thing every later number is read against.
     there first.
   - **`dev.ts` returns `CliTaskResult.DoNotExit()`.** Every other result exits the process when the task
     resolves, which would kill the watcher and the server.
+  - **`check-dependencies.ts` is the toolkit's `assertCleanDependencies`, and CI runs it first.** It fails on
+    an npm audit advisory and on any npm warning during install, a blocked install script included.
+    `allowScripts` in `package.json` denies the dprint and esbuild install scripts, because both run from their
+    prebuilt platform packages; decide a new one with `npm install-scripts approve|deny <pkg>`. An advisory or
+    warning nothing here can fix goes in `dependency-check-exceptions.json` (`advisory` or `warning`,
+    `reason`, `expires`).
   - **`helpers/site-build.ts` is the only helper left**, because it is specific to this site.
   - **`linkinator.config.json` is load-bearing.** linkinator reads it from the working directory by itself,
     so the toolkit's `lint:md` honours the skip list without being told. It has to be a file: repeating

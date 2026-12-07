@@ -101,6 +101,7 @@ npm run test:coverage  # the same, failing below 100% coverage
 npm run lint           # eslint
 npm run format:check   # dprint
 npm run build:compile  # tsc
+npm run check:dependencies  # npm audit advisories and npm install warnings
 ```
 
 ## See also
