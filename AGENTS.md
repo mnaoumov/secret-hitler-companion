@@ -155,7 +155,7 @@ the table could do itself and the thing every later number is read against.
     fresh (`startApp`). **Bump `STORAGE_VERSION` whenever the stored shape changes meaning**, because
     a game is discarded rather than migrated. Every storage call sits in a try/catch, so a private
     window still plays. Only public information is stored, so keeping it leaks nothing.
-- **`scripts/`** — npm script entry points (`jiti scripts/<name>.ts`), from `typescript-template`.
+- **`scripts/`** — npm script entry points (`node scripts/<name>.ts`), from `typescript-template`.
   - **The tooling comes from the published `@mnaoumov` packages, not from copies.** Each entry point runs
     inside `wrapCliTask` (`@mnaoumov/typescript-dev-toolkit/cli-utils`), which also carries the
     per-script off switch (`LINT=0`, `FORMAT_CHECK=0`, and so on). ESLint, dprint and markdownlint run
