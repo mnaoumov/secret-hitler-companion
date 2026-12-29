@@ -89,7 +89,7 @@ function registerShutdown(ctx: BuildContext): void {
 
   for (const signal of STOP_SIGNALS) {
     process.on(signal, () => {
-      stop().catch((error: unknown) => {
+      stop().catch((error) => {
         process.stderr.write(`Failed to shut down cleanly: ${String(error)}\n`);
         process.exit(1);
       });
